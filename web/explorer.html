@@ -1,0 +1,508 @@
+<title>Police Crime Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: sticky filter bar over a single reading column; summary tiles, then trend, then tables. */
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --text:#17191d; --muted:#5d636e; --line:#e1e4e9; --hover:#f0f3f8;
+  --accent:#1757ac; --accent-ink:#ffffff; --bar:#2370cd; --track:#eceff3; --chip:#ffffff; --chip-on:#e3eefc; --chip-on-line:#84b9f3;
+  --s1:#cce3fd; --s2:#9dc8f7; --s3:#6aabf1; --s4:#338ced; --s5:#2370cd; --s6:#1757ac; --s7:#0e3d7e;
+  --ink-hi:#ffffff; --ink-step:4;
+  --font:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111214; --surface:#1a1b1e; --text:#eceef1; --muted:#a2a8b2; --line:#2d3035; --hover:#23262b;
+    --accent:#6aabf1; --accent-ink:#0b1320; --bar:#519ced; --track:#26292e; --chip:#1a1b1e; --chip-on:#16304f; --chip-on-line:#338ced;
+    --s1:#0e3d7e; --s2:#0f4a96; --s3:#1757ac; --s4:#1b64be; --s5:#257de0; --s6:#519ced; --s7:#9dc8f7;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111214; --surface:#1a1b1e; --text:#eceef1; --muted:#a2a8b2; --line:#2d3035; --hover:#23262b;
+  --accent:#6aabf1; --accent-ink:#0b1320; --bar:#519ced; --track:#26292e; --chip:#1a1b1e; --chip-on:#16304f; --chip-on-line:#338ced;
+  --s1:#0e3d7e; --s2:#0f4a96; --s3:#1757ac; --s4:#1b64be; --s5:#257de0; --s6:#519ced; --s7:#9dc8f7;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 var(--font)}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{padding-block:24px 14px}
+h1{font-size:24px;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:17px;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0}
+.note{color:var(--muted);font-size:13px;margin:4px 0 12px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.filters{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.filters .wrap{padding-block:12px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label,.lbl{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+select,button{font:inherit;color:var(--text)}
+select{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 30px 7px 10px;min-width:0;max-width:100%;
+  appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+select#force{min-width:220px}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--chip);border-radius:7px;padding:7px 11px;font-size:13px;cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn[aria-pressed="true"]{background:var(--chip-on);border-color:var(--chip-on-line)}
+.btn:focus-visible,select:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer;user-select:none}
+.chip[aria-pressed="true"]{background:var(--chip-on);border-color:var(--chip-on-line);font-weight:500}
+.chip-tools{display:flex;gap:10px;align-items:center}
+.link{background:none;border:0;padding:0;color:var(--accent);font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.toggle{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
+.toggle input{accent-color:var(--accent);width:16px;height:16px}
+details.types summary{cursor:pointer;font-size:13px;color:var(--muted);list-style:none;display:flex;gap:8px;align-items:center}
+details.types summary::-webkit-details-marker{display:none}
+details.types summary::before{content:"▸";font-size:11px;transition:transform .15s}
+details.types[open] summary::before{transform:rotate(90deg)}
+details.types .chips{margin-top:8px}
+.status{font-size:13px;color:var(--muted)}
+.status.err{color:#c0392b}
+main.wrap{padding-block:18px 40px;display:flex;flex-direction:column;gap:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:13px 15px;min-width:0}
+.tile .k{color:var(--muted);font-size:12.5px}
+.tile .v{font-size:25px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .d{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+section.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+tbody tr:hover td{background:var(--hover)}
+tr.total td{font-weight:650;border-bottom:none}
+tr.total:hover td{background:transparent}
+.barcell{width:30%;min-width:120px}
+.bar{height:10px;background:var(--track);border-radius:4px;overflow:hidden}
+.bar>span{display:block;height:100%;background:var(--bar);border-radius:0 4px 4px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 12px;font-size:13px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--text);color:var(--surface)}
+.matrix th.o{white-space:normal;vertical-align:bottom;min-width:84px;max-width:110px;text-align:center;line-height:1.2}
+.matrix td.c{text-align:center;padding:7px 6px;border:2px solid var(--surface);font-size:13px}
+.matrix td.c.zero{color:var(--muted)}
+.matrix tbody tr:hover td.c{filter:brightness(.97)}
+.legend{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.legend .ramp{display:flex}
+.legend .ramp i{width:22px;height:10px;display:block}
+#trend{width:100%;height:200px;display:block}
+#trend text{fill:var(--muted);font-size:11px;font-family:var(--font)}
+#trend .grid{stroke:var(--line);stroke-width:1}
+#trend .b{fill:var(--bar)}
+#trend .hit{fill:transparent;cursor:default}
+#trend .hit:hover + .b, #trend g:hover .b{filter:brightness(1.15)}
+#tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);padding:7px 10px;border-radius:6px;
+  font-size:12.5px;line-height:1.35;opacity:0;transition:opacity .08s;max-width:270px;z-index:20}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+footer{color:var(--muted);font-size:12.5px}
+.loading main{opacity:.45;pointer-events:none}
+@media (max-width:640px){
+  h1{font-size:21px}
+  select#force{min-width:0;width:100%}
+  .row .field.grow{flex:1 1 100%}
+  .barcell{min-width:80px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="top wrap">
+  <h1>Police Crime Explorer</h1>
+  <p class="sub" id="subtitle">Recorded crime and outcomes from data.police.uk</p>
+</header>
+
+<div class="filters" role="search" aria-label="Filters">
+  <div class="wrap">
+    <div class="row">
+      <div class="field grow">
+        <label for="force">Police force</label>
+        <select id="force"></select>
+      </div>
+      <div class="field">
+        <label for="from">From</label>
+        <select id="from"></select>
+      </div>
+      <div class="field">
+        <label for="to">To</label>
+        <select id="to"></select>
+      </div>
+      <div class="field">
+        <span class="lbl">Quick range</span>
+        <div class="quick" id="quick">
+          <button class="btn" data-n="3">Last 3 months</button>
+          <button class="btn" data-n="6">6 months</button>
+          <button class="btn" data-n="12">12 months</button>
+          <button class="btn" data-n="all">All</button>
+        </div>
+      </div>
+      <label class="toggle"><input type="checkbox" id="asb"> Count anti-social behaviour as crime</label>
+      <button class="btn primary" id="apply" hidden>Run query</button>
+    </div>
+    <details class="types" id="typesBox" open>
+      <summary><span class="lbl">Crime types</span> <span id="typesSummary">All</span></summary>
+      <div class="chip-tools" style="margin-top:8px">
+        <button class="link" id="allTypes">Select all</button>
+        <button class="link" id="noTypes">Clear</button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </details>
+    <div class="status" id="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<main class="wrap" id="main">
+  <div class="tiles" id="tiles"></div>
+
+  <section class="card">
+    <h2>Recorded crime per month</h2>
+    <p class="note" id="trendNote"></p>
+    <svg id="trend" role="img" aria-label="Recorded crime per month"></svg>
+  </section>
+
+  <section class="card">
+    <h2>Recorded crime by type</h2>
+    <p class="note" id="basisNote"></p>
+    <div class="scroll"><table id="crimeTable"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Outcome overview</h2>
+    <p class="note">Latest outcome for every crime in the selection, all selected crime types combined.</p>
+    <div class="scroll"><table id="overallTable"></table></div>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <div>
+        <h2>Outcomes by crime type</h2>
+        <p class="note">Shading shows the share of each crime type's crimes with that outcome.</p>
+      </div>
+      <div class="seg" role="group" aria-label="Show values as">
+        <button data-mode="pct" aria-pressed="true">% of type</button>
+        <button data-mode="n" aria-pressed="false">Count</button>
+      </div>
+    </div>
+    <div class="scroll"><table class="matrix" id="matrix"></table></div>
+    <div class="legend"><span>0%</span><span class="ramp" id="ramp"></span><span>100% of crime type</span></div>
+  </section>
+
+  <footer id="footer">Source: data.police.uk (street-level crimes by neighbourhood plus crimes without a location, de-duplicated).
+    Outcomes are each crime's latest status when the data was collected. Contains public sector information licensed under the Open Government Licence v3.0.</footer>
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('en-GB');
+const pc = (n, d) => d ? 100 * n / d : 0;
+const pcs = (n, d) => pc(n, d).toFixed(1) + '%';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mName = m => new Date(m + '-01T00:00:00').toLocaleString('en-GB', {month: 'short', year: 'numeric'});
+const ASB = 'anti-social-behaviour';
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+// ------------------------------------------------------------ data sources
+// "static": data.json beside the page (hosted). "live": served by `police_query.py serve`, which queries the API.
+let mode = 'static';
+let DS = null;                 // current dataset {forces, months, categories, outcomes, rows}
+let forceOptions = [];         // [{id,name}]
+let allMonths = [];
+const state = {force: null, from: null, to: null, cats: null, asb: false, view: 'pct'};
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+}
+
+async function init() {
+  setStatus('Loading data…');
+  try {
+    const live = await fetch('api/forces').then(r => r.ok ? r.json() : null).catch(() => null);
+    if (live && Array.isArray(live)) {
+      mode = 'live';
+      forceOptions = live.sort((a, b) => a.name.localeCompare(b.name));
+      allMonths = (await getJSON('api/dates')).sort();
+      $('apply').hidden = false;
+    } else {
+      DS = await getJSON('data.json');
+      forceOptions = DS.forces;
+      allMonths = DS.months;
+    }
+  } catch (e) {
+    setStatus('Could not load data: ' + e.message, true);
+    return;
+  }
+  const saved = store.get('pce.force');
+  state.force = forceOptions.some(f => f.id === saved) ? saved
+              : (forceOptions.find(f => f.id === 'norfolk') || forceOptions[0]).id;
+  state.to = allMonths[allMonths.length - 1];
+  state.from = allMonths[Math.max(0, allMonths.length - 3)];
+  // Default to Jan-Mar 2026 when present, matching the original question.
+  if (allMonths.includes('2026-01') && allMonths.includes('2026-03')) { state.from = '2026-01'; state.to = '2026-03'; }
+  buildControls();
+  if (mode === 'live') await runLive(); else { setStatus(''); render(); }
+}
+
+async function runLive() {
+  document.body.classList.add('loading');
+  const f = forceOptions.find(x => x.id === state.force);
+  setStatus(`Querying data.police.uk for ${f ? f.name : state.force}, ${mName(state.from)} – ${mName(state.to)}. Larger forces and longer ranges take a minute or two…`);
+  try {
+    DS = await getJSON(`api/aggregate?force=${encodeURIComponent(state.force)}&from=${state.from}&to=${state.to}`);
+    setStatus('');
+    if (state.cats === null) state.cats = new Set(DS.categories.map(c => c.id).filter(id => id !== ASB));
+    buildChips();
+    render();
+  } catch (e) {
+    setStatus('Query failed: ' + e.message + '. Check the force and dates, then run the query again.', true);
+  } finally {
+    document.body.classList.remove('loading');
+  }
+}
+
+function setStatus(msg, err) { const s = $('status'); s.textContent = msg; s.classList.toggle('err', !!err); }
+
+// ------------------------------------------------------------ controls
+function buildControls() {
+  $('force').innerHTML = forceOptions.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+  $('force').value = state.force;
+  const opts = allMonths.map(m => `<option value="${m}">${mName(m)}</option>`).join('');
+  $('from').innerHTML = opts; $('to').innerHTML = opts;
+  $('from').value = state.from; $('to').value = state.to;
+  if (mode === 'static') {
+    state.cats = new Set(DS.categories.map(c => c.id).filter(id => id !== ASB));
+    buildChips();
+  }
+  const changed = () => { mode === 'live' ? markDirty() : render(); };
+  $('force').onchange = e => { state.force = e.target.value; store.set('pce.force', state.force); changed(); };
+  $('from').onchange = e => { state.from = e.target.value; if (state.from > state.to) { state.to = state.from; $('to').value = state.to; } changed(); };
+  $('to').onchange = e => { state.to = e.target.value; if (state.to < state.from) { state.from = state.to; $('from').value = state.from; } changed(); };
+  $('quick').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const n = b.dataset.n === 'all' ? allMonths.length : +b.dataset.n;
+    state.to = allMonths[allMonths.length - 1];
+    state.from = allMonths[Math.max(0, allMonths.length - n)];
+    $('from').value = state.from; $('to').value = state.to;
+    changed();
+  };
+  $('asb').onchange = e => { state.asb = e.target.checked; render(); };
+  $('apply').onclick = () => { $('apply').classList.remove('dirty'); runLive(); };
+  $('allTypes').onclick = () => { state.cats = new Set(DS.categories.map(c => c.id).filter(id => id !== ASB)); syncChips(); render(); };
+  $('noTypes').onclick = () => { state.cats = new Set(); syncChips(); render(); };
+  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+    state.view = b.dataset.mode;
+    document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    renderMatrix();
+  });
+  const steps = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7'];
+  $('ramp').innerHTML = steps.map(s => `<i style="background:var(${s})"></i>`).join('');
+}
+
+function markDirty() { setStatus('Filters changed. Select “Run query” to fetch this force and date range.'); }
+
+function buildChips() {
+  const cats = DS.categories.filter(c => c.id !== ASB);
+  $('chips').innerHTML = cats.map(c =>
+    `<button class="chip" data-id="${esc(c.id)}" aria-pressed="${state.cats.has(c.id)}">${esc(c.name)}</button>`).join('');
+  $('chips').onclick = e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const id = b.dataset.id;
+    state.cats.has(id) ? state.cats.delete(id) : state.cats.add(id);
+    syncChips(); render();
+  };
+  syncChips();
+}
+function syncChips() {
+  document.querySelectorAll('#chips .chip').forEach(b => b.setAttribute('aria-pressed', state.cats.has(b.dataset.id)));
+  const total = DS.categories.filter(c => c.id !== ASB).length;
+  $('typesSummary').textContent = state.cats.size === total ? 'All' : state.cats.size === 0 ? 'None selected'
+    : `${state.cats.size} of ${total} selected`;
+}
+
+// ------------------------------------------------------------ aggregation
+function compute() {
+  const fi = DS.forces.findIndex(f => f.id === state.force);
+  const months = allMonths.filter(m => m >= state.from && m <= state.to);
+  const mIdx = new Map(DS.months.map((m, i) => [m, i]));
+  const wanted = new Set(months.map(m => mIdx.get(m)).filter(i => i !== undefined));
+  const catIds = DS.categories.map(c => c.id);
+  const asbIdx = catIds.indexOf(ASB);
+  const byCat = new Map(), byCatMonth = new Map(), monthTot = new Map(), outcomes = new Map(), overall = new Map();
+  let total = 0, asb = 0;
+  for (const [f, m, c, o, n] of DS.rows) {
+    if (f !== fi || !wanted.has(m)) continue;
+    const month = DS.months[m];
+    if (c === asbIdx) { asb += n; if (!state.asb) continue; }
+    else if (!state.cats.has(catIds[c])) continue;
+    total += n;
+    byCat.set(c, (byCat.get(c) || 0) + n);
+    if (!byCatMonth.has(c)) byCatMonth.set(c, new Map());
+    byCatMonth.get(c).set(month, (byCatMonth.get(c).get(month) || 0) + n);
+    monthTot.set(month, (monthTot.get(month) || 0) + n);
+    if (c === asbIdx) continue;
+    if (!outcomes.has(c)) outcomes.set(c, new Map());
+    outcomes.get(c).set(o, (outcomes.get(c).get(o) || 0) + n);
+    overall.set(o, (overall.get(o) || 0) + n);
+  }
+  return {fi, months, total, asb, byCat, byCatMonth, monthTot, outcomes, overall};
+}
+
+// ------------------------------------------------------------ render
+let R = null;
+function render() {
+  if (!DS) return;
+  R = compute();
+  const force = forceOptions.find(f => f.id === state.force) || {name: state.force};
+  const period = R.months.length > 1 ? `${mName(R.months[0])} – ${mName(R.months[R.months.length - 1])}` : mName(R.months[0]);
+  $('subtitle').textContent = `${force.name} · ${period} · ${R.months.length} month${R.months.length > 1 ? 's' : ''}`;
+  if (R.fi < 0) {
+    ['tiles','crimeTable','overallTable','matrix'].forEach(id => $(id).innerHTML = '');
+    $('trend').innerHTML = '';
+    setStatus(mode === 'live' ? 'Select “Run query” to fetch this force.' : 'This force is not in the dataset.', mode !== 'live');
+    return;
+  }
+  $('basisNote').textContent = state.asb
+    ? 'Percentages are of all incidents, including anti-social behaviour.'
+    : `Percentages are of recorded crime, excluding anti-social behaviour (${fmt(R.asb)} ASB incidents in this period are not counted).`;
+  renderTiles(); renderTrend(); renderCrimeTable(); renderOverall(); renderMatrix();
+}
+
+const catName = i => DS.categories[i].name;
+const outName = i => DS.outcomes[i];
+const sortDesc = m => [...m.entries()].sort((a, b) => b[1] - a[1]);
+
+function renderTiles() {
+  const outTot = [...R.overall.values()].reduce((a, b) => a + b, 0);
+  const byName = name => { const i = DS.outcomes.indexOf(name); return i < 0 ? 0 : (R.overall.get(i) || 0); };
+  const court = ['Awaiting court outcome','Court result unavailable','Suspect charged as part of another case',
+    'Offender sent to prison','Offender fined','Defendant found not guilty','Offender given community sentence']
+    .reduce((a, k) => a + byName(k), 0);
+  const top = sortDesc(R.byCat)[0];
+  const tiles = [
+    ['Recorded crime', fmt(R.total), `avg ${fmt(Math.round(R.total / Math.max(1, R.months.length)))} per month`],
+    ['Anti-social behaviour', fmt(R.asb), state.asb ? 'incidents, included above' : 'incidents, not counted above'],
+    ['Largest crime type', top ? pcs(top[1], R.total) : '–', top ? esc(catName(top[0])) : 'no crimes selected'],
+    ['No suspect identified', pcs(byName('Investigation complete; no suspect identified'), outTot), 'investigation complete'],
+    ['Unable to prosecute', pcs(byName('Unable to prosecute suspect'), outTot), 'suspect identified'],
+    ['Reached court stage', pcs(court, outTot), 'charged, awaiting or court result'],
+  ];
+  $('tiles').innerHTML = tiles.map(([k, v, d]) =>
+    `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('');
+}
+
+function renderTrend() {
+  const svg = $('trend');
+  const W = svg.clientWidth || 800, H = 200, padL = 44, padR = 8, padT = 10, padB = 26;
+  const vals = R.months.map(m => R.monthTot.get(m) || 0);
+  const max = Math.max(1, ...vals);
+  const step = niceStep(max / 4), top = Math.ceil(max / step) * step;
+  const iw = W - padL - padR, ih = H - padT - padB, bw = iw / vals.length;
+  const y = v => padT + ih - ih * v / top;
+  let g = '';
+  for (let t = 0; t <= top; t += step) g += `<line class="grid" x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}"/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`;
+  const every = Math.ceil(vals.length / Math.max(1, Math.floor(iw / 64)));
+  vals.forEach((v, i) => {
+    const x = padL + i * bw, w = Math.max(2, Math.min(42, bw - 4)), cx = x + bw / 2;
+    const h = Math.max(0, y(0) - y(v));
+    const tip = esc(`<b>${mName(R.months[i])}</b><br>${fmt(v)} crimes`);
+    const r = Math.min(4, w / 2, h);
+    const path = h > 0 ? `M${cx - w/2},${y(0)} V${y(v) + r} Q${cx - w/2},${y(v)} ${cx - w/2 + r},${y(v)} H${cx + w/2 - r} Q${cx + w/2},${y(v)} ${cx + w/2},${y(v) + r} V${y(0)} Z` : '';
+    g += `<g data-tip="${tip}"><rect class="hit" x="${x}" y="${padT}" width="${bw}" height="${ih}"/><path class="b" d="${path}"/></g>`;
+    if (i % every === 0) g += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${mName(R.months[i]).replace(' 20', " '")}</text>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  const avg = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
+  $('trendNote').textContent = `Selected crime types${state.asb ? ', including ASB' : ''}. Average ${fmt(Math.round(avg))} per month.`;
+}
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, x)))); const f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+
+function renderCrimeTable() {
+  const rows = sortDesc(R.byCat);
+  if (!rows.length) { $('crimeTable').innerHTML = `<tbody><tr><td class="empty">No crimes match these filters. Choose at least one crime type.</td></tr></tbody>`; return; }
+  const showMonths = R.months.length <= 6;
+  const max = rows[0][1];
+  let h = '<thead><tr><th>Crime type</th>' + (showMonths ? R.months.map(m => `<th>${mName(m)}</th>`).join('') : '') +
+    '<th>Total</th><th>% of total</th><th>Per month</th><th class="barcell"></th></tr></thead><tbody>';
+  for (const [c, n] of rows) {
+    const mm = R.byCatMonth.get(c);
+    const tip = `<b>${esc(catName(c))}</b><br>${fmt(n)} crimes · ${pcs(n, R.total)}` +
+      (R.months.length <= 12 ? '<br>' + R.months.map(m => `${mName(m)}: ${fmt(mm.get(m) || 0)}`).join('<br>') : '');
+    h += `<tr data-tip="${esc(tip)}"><td>${esc(catName(c))}</td>` +
+      (showMonths ? R.months.map(m => `<td>${fmt(mm.get(m) || 0)}</td>`).join('') : '') +
+      `<td><b>${fmt(n)}</b></td><td>${pcs(n, R.total)}</td><td>${fmt(Math.round(n / R.months.length))}</td>` +
+      `<td class="barcell"><div class="bar"><span style="width:${100 * n / max}%"></span></div></td></tr>`;
+  }
+  h += `<tr class="total"><td>Total</td>` + (showMonths ? R.months.map(m => `<td>${fmt(R.monthTot.get(m) || 0)}</td>`).join('') : '') +
+    `<td>${fmt(R.total)}</td><td>100.0%</td><td>${fmt(Math.round(R.total / R.months.length))}</td><td></td></tr></tbody>`;
+  $('crimeTable').innerHTML = h;
+}
+
+function renderOverall() {
+  const rows = sortDesc(R.overall);
+  const tot = rows.reduce((a, r) => a + r[1], 0);
+  if (!rows.length) { $('overallTable').innerHTML = `<tbody><tr><td class="empty">No outcomes for this selection.</td></tr></tbody>`; return; }
+  const max = rows[0][1];
+  $('overallTable').innerHTML = '<thead><tr><th>Outcome</th><th>Crimes</th><th>%</th><th class="barcell"></th></tr></thead><tbody>' +
+    rows.map(([o, n]) => `<tr data-tip="${esc(`<b>${esc(outName(o))}</b><br>${fmt(n)} crimes · ${pcs(n, tot)}`)}"><td>${esc(outName(o))}</td>` +
+      `<td>${fmt(n)}</td><td>${pcs(n, tot)}</td><td class="barcell"><div class="bar"><span style="width:${100 * n / max}%"></span></div></td></tr>`).join('') +
+    `<tr class="total"><td>Total</td><td>${fmt(tot)}</td><td>100.0%</td><td></td></tr></tbody>`;
+}
+
+const isDark = () => document.documentElement.dataset.theme === 'dark' ||
+  (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+const steps = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7'];
+function renderMatrix() {
+  if (!R) return;
+  const order = sortDesc(R.overall).map(r => r[0]);
+  const rows = sortDesc(R.byCat).filter(([c]) => R.outcomes.has(c));
+  if (!rows.length) { $('matrix').innerHTML = `<tbody><tr><td class="empty">No outcomes for this selection.</td></tr></tbody>`; return; }
+  const dark = isDark();
+  let m = '<thead><tr><th>Crime type</th><th>Crimes</th>' + order.map(o => `<th class="o">${esc(outName(o))}</th>`).join('') + '</tr></thead><tbody>';
+  for (const [c] of rows) {
+    const oc = R.outcomes.get(c);
+    const tot = [...oc.values()].reduce((a, b) => a + b, 0);
+    m += `<tr><td>${esc(catName(c))}</td><td>${fmt(tot)}</td>`;
+    for (const o of order) {
+      const n = oc.get(o) || 0, p = pc(n, tot);
+      const s = n ? Math.min(6, Math.floor(Math.sqrt(p / 100) * 7)) : null;
+      const ink = s === null ? '' : dark ? (s >= 5 ? '#0b1320' : '') : (s >= 4 ? '#ffffff' : '');
+      const style = s === null ? '' : `background:var(${steps[s]});${ink ? 'color:' + ink : ''}`;
+      const val = n === 0 ? '–' : state.view === 'pct' ? (p < 0.1 ? '<0.1' : p.toFixed(1)) : fmt(n);
+      const tip = `<b>${esc(catName(c))}</b><br>${esc(outName(o))}<br>${fmt(n)} of ${fmt(tot)} · ${pcs(n, tot)}`;
+      m += `<td class="c${n ? '' : ' zero'}" style="${style}" data-tip="${esc(tip)}">${val}</td>`;
+    }
+    m += '</tr>';
+  }
+  $('matrix').innerHTML = m + '</tbody>';
+}
+
+// ------------------------------------------------------------ tooltip
+const tip = $('tip');
+document.addEventListener('pointermove', e => {
+  const t = e.target.closest && e.target.closest('[data-tip]');
+  if (!t) { tip.style.opacity = 0; return; }
+  tip.innerHTML = t.getAttribute('data-tip');
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.style.opacity = 1;
+});
+document.addEventListener('pointerleave', () => tip.style.opacity = 0);
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => R && renderTrend(), 120); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderMatrix);
+new MutationObserver(renderMatrix).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+
+init();
+})();
+</script>

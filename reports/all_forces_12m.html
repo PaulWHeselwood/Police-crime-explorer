@@ -225,7 +225,9 @@ body[data-view="compare"] .only-compare{display:flex}
     </section>
     <section class="card">
       <h2>Outcomes, all forces</h2>
-      <p class="note">Outcome groups combine the published outcome categories; the detailed list follows.</p>
+      <p class="note" id="n-outNote">Share of crimes in each outcome group.</p>
+      <svg class="chart" id="n-outChart" role="img" aria-label="Outcome groups: share of crimes, all forces"></svg>
+      <p class="note" style="margin-top:12px">Outcome groups combine the published outcome categories; the detailed list follows.</p>
       <div class="scroll"><table id="n-groups"></table></div>
       <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Detailed outcome categories</summary>
         <div class="scroll"><table id="n-outcomes"></table></div></details>
@@ -492,11 +494,16 @@ function compute() {
   const forces = DS.forces.map(() => newAgg());
   const all = newAgg();
   const comparable = DS.forces.map((f, i) => prevAvailable && !incIn(i, months).length && !incIn(i, prevMonths).length);
-  let likeCur = 0, likePrev = 0;
+  let likeCur = 0, likePrev = 0, prevOutAll = 0;
+  const prevGroupsAll = new Map();
   const likeCatCur = new Map();
   const prev = DS.forces.map(() => 0); let prevAll = 0;
   for (const [f, m, c, o, n] of DS.rows) {
-    if (mPrev.has(m)) { if (want.has(c)) { prev[f] += n; prevAll += n; if (comparable[f]) likePrev += n; } continue; }
+    if (mPrev.has(m)) {
+      if (want.has(c)) { prev[f] += n; prevAll += n; if (comparable[f]) likePrev += n;
+        if (c !== asbIdx && !NO_OUTCOMES[f]) { inc(prevGroupsAll, outGroup[o], n); prevOutAll += n; } }
+      continue;
+    }
     const month = mCur.get(m); if (month === undefined) continue;
     if (comparable[f] && want.has(c)) { likeCur += n; inc(likeCatCur, c, n); }
     if (c === asbIdx) { forces[f].asb += n; all.asb += n; }
@@ -514,6 +521,7 @@ function compute() {
   forces.forEach((A, i) => { A.noOutcomes = NO_OUTCOMES[i]; A.prev = prev[i]; A.change = comparable[i] ? change(A.total, prev[i]) : null; A.outTotal = sum([...A.out.values()]);
     A.incomplete = incIn(i, months); A.incompletePrev = prevAvailable ? incIn(i, prevMonths) : []; });
   all.prev = likePrev; all.change = change(likeCur, likePrev); all.outTotal = sum([...all.out.values()]);
+  all.prevGroups = prevGroupsAll; all.prevOutTotal = prevOutAll;
   all.likeForces = comparable.filter(Boolean).length; all.likeCur = likeCur; all.likeCatCur = likeCatCur;
   // Per-category change (all forces and selected force) needs per-category previous totals.
   const prevCat = DS.forces.map(() => new Map()), prevCatAll = new Map();
@@ -611,10 +619,12 @@ function lineIndexChart(svg, months, series) {   // series: [{vals, cls, name}]
 // Paired horizontal bars: for each row, the force (top) and the reference (below) on one % scale.
 function pairedBars(svg, rows, nameA, nameB) {
   const W = svg.clientWidth || 900, narrow = W < 560, bh = 11, gap = 2, top_ = narrow ? 17 : 0;
-  const rowH = 2 * bh + gap + 14 + top_, padT = 26, padB = 22;
+  const pairs = rows.every(r => r.b !== null && r.b !== undefined);
+  const rowH = (pairs ? 2 * bh + gap : bh) + 14 + top_, padT = pairs ? 26 : 6, padB = 22;
   const labW = narrow ? -10 : Math.min(210, Math.max(120, W * 0.3)), valW = 52;
   const H = padT + rows.length * rowH + padB;
-  const max = Math.max(1, ...rows.flatMap(r => [r.a, r.b]));
+  const two = rows.every(r => r.b !== null && r.b !== undefined);
+  const max = Math.max(1, ...rows.flatMap(r => two ? [r.a, r.b] : [r.a]));
   const step = niceStep(max / 5), top = Math.ceil(max / step) * step;
   const x0 = labW + 10, x1 = W - valW, sx = v => x0 + (x1 - x0) * v / top;
   let g = '';
@@ -624,18 +634,20 @@ function pairedBars(svg, rows, nameA, nameB) {
     return w ? `<path class="b ${cls}" d="M${x0},${y} H${x0 + w - r} Q${x0 + w},${y} ${x0 + w},${y + r} V${y + bh - r} Q${x0 + w},${y + bh} ${x0 + w - r},${y + bh} H${x0} Z"/>` : ''; };
   // Key drawn inside the chart so it travels with exported images.
   const kx = narrow ? 0 : x0;
-  g += `<rect class="b" x="${kx}" y="4" width="10" height="10" rx="2"/><text class="lab" x="${kx + 15}" y="13">${esc(nameA)}</text>`;
-  const kx2 = kx + 15 + nameA.length * 7 + 18;
-  g += `<rect class="b ref" x="${kx2}" y="4" width="10" height="10" rx="2"/><text class="lab" x="${kx2 + 15}" y="13">${esc(nameB)}</text>`;
+  if (two) {
+    g += `<rect class="b" x="${kx}" y="4" width="10" height="10" rx="2"/><text class="lab" x="${kx + 15}" y="13">${esc(nameA)}</text>`;
+    const kx2 = kx + 15 + nameA.length * 7 + 18;
+    g += `<rect class="b ref" x="${kx2}" y="4" width="10" height="10" rx="2"/><text class="lab" x="${kx2 + 15}" y="13">${esc(nameB)}</text>`;
+  }
   rows.forEach((r, k) => {
-    const y = padT + k * rowH + 6 + top_, d = r.a - r.b;
-    const tip = `<b>${esc(r.name)}</b><br>${esc(nameA)}: ${r.a.toFixed(1)}%<br>${esc(nameB)}: ${r.b.toFixed(1)}%<br>Difference: ${d > 0 ? '+' : ''}${d.toFixed(1)} pts`;
+    const y = padT + k * rowH + 6 + top_, d = two ? r.a - r.b : 0;
+    const tip = `<b>${esc(r.name)}</b><br>${esc(nameA)}: ${r.a.toFixed(1)}%` + (r.n !== undefined ? ` (${fmt(r.n)} crimes)` : '') +
+      (two ? `<br>${esc(nameB)}: ${r.b.toFixed(1)}%<br>Difference: ${d > 0 ? '+' : ''}${d.toFixed(1)} pts` : '');
     g += `<g class="r" data-tip="${esc(tip)}"><rect class="hit" x="0" y="${y - 6 - top_}" width="${W}" height="${rowH}"/>` +
       (narrow ? `<text class="lab" x="0" y="${y - 5}">${esc(r.name)}</text>`
-              : `<text class="lab" x="${labW}" y="${y + bh + gap / 2 + 4}" text-anchor="end">${esc(r.name)}</text>`) +
-      bar(y, r.a, '') + bar(y + bh + gap, r.b, 'ref') +
-      `<text class="lab" x="${sx(r.a) + 6}" y="${y + bh - 1.5}">${r.a.toFixed(1)}%</text>` +
-      `<text x="${sx(r.b) + 6}" y="${y + 2 * bh + gap - 1.5}">${r.b.toFixed(1)}%</text></g>`;
+              : `<text class="lab" x="${labW}" y="${y + (two ? bh + gap / 2 + 4 : bh - 1.5)}" text-anchor="end">${esc(r.name)}</text>`) +
+      bar(y, r.a, '') + `<text class="lab" x="${sx(r.a) + 6}" y="${y + bh - 1.5}">${r.a.toFixed(1)}%</text>` +
+      (two ? bar(y + bh + gap, r.b, 'ref') + `<text x="${sx(r.b) + 6}" y="${y + 2 * bh + gap - 1.5}">${r.b.toFixed(1)}%</text>` : '') + `</g>`;
   });
   svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
 }
@@ -745,6 +757,19 @@ function renderNational() {
   $('n-typeNote').textContent = changeNote();
   typeTable($('n-types'), A, null, false);
   groupTable($('n-groups'), A, null);
+  const hasPrev = R.prevAvailable && A.prevOutTotal > 0;
+  const prevLabel = R.prevAvailable ? (R.months.length > 1 ? `${mShort(shiftYear(R.months[0], -1))} – ${mShort(shiftYear(R.months[R.months.length - 1], -1))}` : mShort(shiftYear(R.months[0], -1))) : '';
+  const curLabel = R.months.length > 1 ? `${mShort(R.months[0])} – ${mShort(R.months[R.months.length - 1])}` : mShort(R.months[0]);
+  $('n-outNote').textContent = hasPrev
+    ? `Share of crimes in each outcome group, this period against the same months a year earlier. Older crimes have had longer to reach an outcome, so the earlier period usually has fewer open cases.`
+    : 'Share of crimes in each outcome group. A comparison with the same months a year earlier needs those months in the data.';
+  if (A.outTotal) {
+    pairedBars($('n-outChart'), GROUPS.map(g => ({name: g.name, n: A.groups.get(g.id) || 0, a: groupRate(A, g.id),
+      b: hasPrev ? pc(A.prevGroups.get(g.id) || 0, A.prevOutTotal) : null})), curLabel, prevLabel);
+  } else {
+    $('n-outChart').setAttribute('height', 40); $('n-outChart').removeAttribute('viewBox');
+    $('n-outChart').innerHTML = `<text x="0" y="24">No outcomes for this selection.</text>`;
+  }
   outcomeTable($('n-outcomes'), A, null);
   matrix($('n-matrix'), A, true, 'pct');
 }

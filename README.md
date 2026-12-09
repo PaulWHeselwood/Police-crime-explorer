@@ -23,6 +23,19 @@ python3 police_query.py report --from 2025-11 --to 2026-10 --out all_forces.html
 python3 police_query.py report --view compare --out compare.html
 ```
 
+### Exporting
+
+Every page has **Export this page** buttons that save the current view, with its filters applied:
+
+* **PDF report:** filter summary, headline figures, data warnings, charts, all tables (wide
+  tables on landscape pages), page numbers and a data note.
+* **Word (.docx):** the same content, with editable Word tables (heatmap shading kept), charts
+  as images you can copy into your own report, and headings for Word's navigation pane.
+* **Excel (.xlsx):** a summary sheet plus one sheet per table, with numbers stored as numbers.
+
+Exports always use the light theme. The libraries (jsPDF, docx, SheetJS) load from public CDNs
+the first time you export, so you need an internet connection.
+
 `report` writes one self-contained HTML file with the data embedded. It opens from disk and
 can be emailed or shared, and its filters still work. Examples are in `reports/`.
 
@@ -54,6 +67,8 @@ in October 2026).
 * The explorer treats any force-month below 60% of that force's median month as incomplete.
   It shows a warning, fades those bars, breaks the trend lines, and leaves those forces out of
   change comparisons. The all-forces change compares only forces with complete data in both periods.
+* **Police Service of Northern Ireland** publishes crimes but no outcomes. It is left out of all-forces
+  outcome figures and outcome rankings.
 * Volumes are not adjusted for population. Compare forces on shares, outcome rates and trends.
 * Outcome groups (charged/court, out-of-court, no suspect, unable to prosecute, and so on) are
   this tool's grouping of the published outcome categories.

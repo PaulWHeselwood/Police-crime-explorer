@@ -220,7 +220,9 @@ body[data-view="compare"] .only-compare{display:flex}
     </section>
     <section class="card">
       <h2>Crime by type, all forces</h2>
-      <p class="note" id="n-typeNote"></p>
+      <p class="note" id="n-typeChartNote"></p>
+      <svg class="chart" id="n-typeChart" role="img" aria-label="Crime types: share of recorded crime, this period and a year earlier"></svg>
+      <p class="note" id="n-typeNote" style="margin-top:12px"></p>
       <div class="scroll"><table id="n-types"></table></div>
     </section>
     <section class="card">
@@ -292,7 +294,9 @@ body[data-view="compare"] .only-compare{display:flex}
     </section>
     <section class="card">
       <h2>Crime by type</h2>
-      <p class="note" id="f-typeNote"></p>
+      <p class="note">Each crime type's share of this force's recorded crime, against its share across all forces.</p>
+      <svg class="chart" id="f-typeChart" role="img" aria-label="Crime types: share of recorded crime for this force and all forces"></svg>
+      <p class="note" id="f-typeNote" style="margin-top:12px"></p>
       <div class="scroll"><table id="f-types"></table></div>
     </section>
     <section class="card">
@@ -652,6 +656,8 @@ function pairedBars(svg, rows, nameA, nameB) {
   svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
 }
 
+function emptyChart(svg, msg) { svg.setAttribute('height', 40); svg.removeAttribute('viewBox'); svg.innerHTML = `<text x="0" y="24">${esc(msg)}</text>`; }
+
 function typeTable(el, A, ref, showRef) {
   const rows = sortDesc(A.byCat);
   if (!rows.length) { el.innerHTML = `<tbody><tr><td class="empty">No crimes match these filters.</td></tr></tbody>`; return; }
@@ -755,6 +761,16 @@ function renderNational() {
     (noo.length ? `${esc(noo.join(', '))} publishes no outcome data, so it is left out of the outcome figures.` : '');
   $('n-trendNote').textContent = `Selected crime types${state.asb ? ', including ASB' : ''}, ${withDataCount()} forces with data. Hover a month to see any forces with incomplete data.`;
   $('n-typeNote').textContent = changeNote();
+  const typeRows = sortDesc(A.byCat);
+  const prevTot = R.prevAvailable ? sum([...A.prevCat.values()]) : 0;
+  const curLbl = R.months.length > 1 ? `${mShort(R.months[0])} – ${mShort(R.months[R.months.length - 1])}` : mShort(R.months[0]);
+  const prevLbl = R.months.length > 1 ? `${mShort(shiftYear(R.months[0], -1))} – ${mShort(shiftYear(R.months[R.months.length - 1], -1))}` : mShort(shiftYear(R.months[0], -1));
+  $('n-typeChartNote').textContent = prevTot
+    ? `Each crime type's share of recorded crime, this period against the same months a year earlier (forces with complete data in both periods). Volume changes are in the table below.`
+    : `Each crime type's share of recorded crime. A comparison with the same months a year earlier needs those months in the data.`;
+  if (typeRows.length) pairedBars($('n-typeChart'), typeRows.map(([c, n]) => ({name: catName(c), n, a: pc(n, A.total),
+      b: prevTot ? pc(A.prevCat.get(c) || 0, prevTot) : null})), curLbl, prevLbl);
+  else emptyChart($('n-typeChart'), 'No crimes match these filters.');
   typeTable($('n-types'), A, null, false);
   groupTable($('n-groups'), A, null);
   const hasPrev = R.prevAvailable && A.prevOutTotal > 0;
@@ -906,6 +922,9 @@ function renderForce() {
   } else { $('f-index').innerHTML = `<text x="10" y="30">Choose two or more months to compare trends.</text>`; }
   $('f-typeNote').textContent = 'Share of this force\'s recorded crime by type, against the share across all forces. ' + changeNote();
   typeTable($('f-types'), A, all, true);
+  const fRows = sortDesc(A.byCat);
+  if (fRows.length) pairedBars($('f-typeChart'), fRows.map(([c, n]) => ({name: catName(c), n, a: pc(n, A.total), b: pc(all.byCat.get(c) || 0, all.total)})), shortName(name), 'All forces');
+  else emptyChart($('f-typeChart'), 'No crimes match these filters.');
   groupTable($('f-groups'), A, all);
   if (A.outTotal && !A.noOutcomes) {
     pairedBars($('f-outChart'), GROUPS.map(g => ({name: g.name, a: groupRate(A, g.id), b: groupRate(all, g.id)})), shortName(name), 'All forces');

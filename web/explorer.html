@@ -118,6 +118,7 @@ svg.chart .axis{stroke:var(--muted);stroke-width:1}
 svg.chart .b{fill:var(--bar)}
 svg.chart .b.hi{fill:var(--bar-hi)}
 svg.chart .b.inc{opacity:.35}
+svg.chart .b.ref{fill:var(--ref)}
 svg.chart .b.up{fill:var(--up)} svg.chart .b.down{fill:var(--down)}
 svg.chart .refline{stroke:var(--text);stroke-width:1.5;stroke-dasharray:4 3}
 svg.chart .ln{fill:none;stroke:var(--bar);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
@@ -294,8 +295,9 @@ body[data-view="compare"] .only-compare{display:flex}
     </section>
     <section class="card">
       <h2>Outcome profile compared with all forces</h2>
-      <p class="note">Share of crimes in each outcome group. The difference is in percentage points; bars show how far this force sits above or below all forces.</p>
-      <div class="scroll"><table id="f-groups"></table></div>
+      <p class="note">Share of crimes in each outcome group, this force against all forces. The table gives the difference in percentage points.</p>
+      <svg class="chart" id="f-outChart" role="img" aria-label="Outcome groups: share of crimes for this force and all forces"></svg>
+      <div class="scroll" style="margin-top:12px"><table id="f-groups"></table></div>
       <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Detailed outcome categories</summary>
         <div class="scroll"><table id="f-outcomes"></table></div></details>
     </section>
@@ -606,6 +608,38 @@ function lineIndexChart(svg, months, series) {   // series: [{vals, cls, name}]
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
 }
 
+// Paired horizontal bars: for each row, the force (top) and the reference (below) on one % scale.
+function pairedBars(svg, rows, nameA, nameB) {
+  const W = svg.clientWidth || 900, narrow = W < 560, bh = 11, gap = 2, top_ = narrow ? 17 : 0;
+  const rowH = 2 * bh + gap + 14 + top_, padT = 26, padB = 22;
+  const labW = narrow ? -10 : Math.min(210, Math.max(120, W * 0.3)), valW = 52;
+  const H = padT + rows.length * rowH + padB;
+  const max = Math.max(1, ...rows.flatMap(r => [r.a, r.b]));
+  const step = niceStep(max / 5), top = Math.ceil(max / step) * step;
+  const x0 = labW + 10, x1 = W - valW, sx = v => x0 + (x1 - x0) * v / top;
+  let g = '';
+  for (let v = 0; v <= top + 1e-9; v += step)
+    g += `<line class="grid" x1="${sx(v)}" x2="${sx(v)}" y1="${padT}" y2="${H - padB}"/><text x="${sx(v)}" y="${H - 6}" text-anchor="middle">${+v.toFixed(1)}%</text>`;
+  const bar = (y, v, cls) => { const w = Math.max(0, sx(v) - x0), r = Math.min(4, w / 2, bh / 2);
+    return w ? `<path class="b ${cls}" d="M${x0},${y} H${x0 + w - r} Q${x0 + w},${y} ${x0 + w},${y + r} V${y + bh - r} Q${x0 + w},${y + bh} ${x0 + w - r},${y + bh} H${x0} Z"/>` : ''; };
+  // Key drawn inside the chart so it travels with exported images.
+  const kx = narrow ? 0 : x0;
+  g += `<rect class="b" x="${kx}" y="4" width="10" height="10" rx="2"/><text class="lab" x="${kx + 15}" y="13">${esc(nameA)}</text>`;
+  const kx2 = kx + 15 + nameA.length * 7 + 18;
+  g += `<rect class="b ref" x="${kx2}" y="4" width="10" height="10" rx="2"/><text class="lab" x="${kx2 + 15}" y="13">${esc(nameB)}</text>`;
+  rows.forEach((r, k) => {
+    const y = padT + k * rowH + 6 + top_, d = r.a - r.b;
+    const tip = `<b>${esc(r.name)}</b><br>${esc(nameA)}: ${r.a.toFixed(1)}%<br>${esc(nameB)}: ${r.b.toFixed(1)}%<br>Difference: ${d > 0 ? '+' : ''}${d.toFixed(1)} pts`;
+    g += `<g class="r" data-tip="${esc(tip)}"><rect class="hit" x="0" y="${y - 6 - top_}" width="${W}" height="${rowH}"/>` +
+      (narrow ? `<text class="lab" x="0" y="${y - 5}">${esc(r.name)}</text>`
+              : `<text class="lab" x="${labW}" y="${y + bh + gap / 2 + 4}" text-anchor="end">${esc(r.name)}</text>`) +
+      bar(y, r.a, '') + bar(y + bh + gap, r.b, 'ref') +
+      `<text class="lab" x="${sx(r.a) + 6}" y="${y + bh - 1.5}">${r.a.toFixed(1)}%</text>` +
+      `<text x="${sx(r.b) + 6}" y="${y + 2 * bh + gap - 1.5}">${r.b.toFixed(1)}%</text></g>`;
+  });
+  svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
+}
+
 function typeTable(el, A, ref, showRef) {
   const rows = sortDesc(A.byCat);
   if (!rows.length) { el.innerHTML = `<tbody><tr><td class="empty">No crimes match these filters.</td></tr></tbody>`; return; }
@@ -848,6 +882,12 @@ function renderForce() {
   $('f-typeNote').textContent = 'Share of this force\'s recorded crime by type, against the share across all forces. ' + changeNote();
   typeTable($('f-types'), A, all, true);
   groupTable($('f-groups'), A, all);
+  if (A.outTotal && !A.noOutcomes) {
+    pairedBars($('f-outChart'), GROUPS.map(g => ({name: g.name, a: groupRate(A, g.id), b: groupRate(all, g.id)})), shortName(name), 'All forces');
+  } else {
+    $('f-outChart').setAttribute('height', 40); $('f-outChart').removeAttribute('viewBox');
+    $('f-outChart').innerHTML = `<text x="0" y="24">${A.noOutcomes ? 'This force publishes no outcome data.' : 'No outcomes for this selection.'}</text>`;
+  }
   outcomeTable($('f-outcomes'), A, all);
   matrix($('f-matrix'), A, false, state.matrix);
 }

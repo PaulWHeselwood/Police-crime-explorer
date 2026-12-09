@@ -1,30 +1,69 @@
 # police_query: a quick query tool for data.police.uk
 
-A command-line tool that only needs Python 3.8+ and its standard library. It builds force-level crime and outcome summaries from the
-[data.police.uk API](https://data.police.uk/docs/).
+Tools that only need Python 3.8+ and its standard library. They build crime and outcome reports
+for every police force from [data.police.uk](https://data.police.uk/) (bulk archive and API).
 
-## Online explorer
+## Police Crime Explorer (all forces)
 
-`docs/` is a static copy of the filter UI with a prebuilt Norfolk and Suffolk dataset
-(October 2023 to September 2026). To publish it with GitHub Pages, go to **Settings → Pages**,
-set the source to **Deploy from a branch**, and choose `main` / `docs`. To refresh or add
-forces, rebuild `web/data.json` (see below), then copy it and `web/explorer.html` into `docs/`.
+`web/explorer.html` with `web/data.json` covers every force that publishes to police.uk
+(November 2023 to October 2026, 17.8 million records). It has three report pages:
 
-## Filter UI
+* **All forces:** totals, the monthly trend, crime by type with year-on-year change, outcome groups, and outcomes by crime type.
+* **Compare forces:** all forces ranked on a chosen measure (volume, change on a year earlier,
+  or the share of crimes in each outcome group), plus trend small-multiples for every force.
+* **Force report:** one force against all forces: crime mix, outcome profile, indexed trend,
+  and the full outcome breakdown.
+
+Filters for date range, crime types and anti-social behaviour apply to every page.
 
 ```bash
-python3 police_query.py serve      # opens http://127.0.0.1:8765 in your browser
+python3 police_query.py serve                                   # open the explorer locally
+python3 police_query.py report --force norfolk --from 2026-01 --to 2026-03 --out norfolk.html
+python3 police_query.py report --from 2025-11 --to 2026-10 --out all_forces.html   # all forces
+python3 police_query.py report --view compare --out compare.html
 ```
 
-Pick a force, a from/to month (or a quick range) and choose **Run query**. The tool
-fetches live data from the API. After that, the crime-type chips and the anti-social
-behaviour toggle filter instantly. A first query takes about 30 seconds for three months
-of a mid-sized force, and longer for big forces or long ranges. Results are cached.
+`report` writes one self-contained HTML file with the data embedded. It opens from disk and
+can be emailed or shared, and its filters still work. Examples are in `reports/`.
 
-The hosted version of the same page reads a prebuilt `web/data.json` instead of the live API:
+`docs/` is a copy of the explorer for GitHub Pages: go to **Settings → Pages**, choose
+**Deploy from a branch**, then `main` / `docs`. Copy `web/explorer.html` and `web/data.json`
+into `docs/` (as `index.html` inside the page shell, see below) after updating the data.
+
+### Keeping the data up to date
+
+1. **Monthly (API):** `python3 update_dataset.py --data web/data.json --keep 36` adds any newly
+   published months for every force (about 4,900 neighbourhood requests per month) and keeps a
+   36-month window.
+2. **Now and then (bulk archive):** download the latest archive from
+   <https://data.police.uk/data/archive/> and run
+   `python3 build_from_archive.py archive.zip --out web/data.json`. This refreshes outcomes for
+   older months, which keep changing as cases progress, and attributes every crime to the force
+   that recorded it.
+
+API months can differ slightly from the archive. The API assigns crimes by map area, so a force
+can pick up a few crimes recorded by a neighbour (for example, 860 vs 827 for the City of London
+in October 2026).
+
+### Data gaps
+
+* **Greater Manchester Police** does not publish to police.uk and is not included.
+* **British Transport Police** has no data after January 2025. Nottinghamshire and South Wales
+  are missing October 2026. Dyfed-Powys (January to April 2024), Northumbria (January 2026),
+  Gloucestershire (March 2026) and Devon & Cornwall (November 2023) are partial.
+* The explorer treats any force-month below 60% of that force's median month as incomplete.
+  It shows a warning, fades those bars, breaks the trend lines, and leaves those forces out of
+  change comparisons. The all-forces change compares only forces with complete data in both periods.
+* Volumes are not adjusted for population. Compare forces on shares, outcome rates and trends.
+* Outcome groups (charged/court, out-of-court, no suspect, unable to prosecute, and so on) are
+  this tool's grouping of the published outcome categories.
+
+## Single-force query tool
+
+The original API-based tools still work for a quick look at one force:
 
 ```bash
-python3 build_dataset.py --force norfolk --force suffolk --from 2023-10 --to 2026-09 --out web/data.json
+python3 build_dataset.py --force norfolk --force suffolk --from 2023-10 --to 2026-09 --out my_data.json
 ```
 
 ## Commands

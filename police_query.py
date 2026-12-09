@@ -12,7 +12,8 @@ Each crime carries its latest outcome ("outcome_status"), which is used for the
 outcome breakdowns. Responses are cached on disk, so repeat queries are fast.
 
 Usage examples
-  python3 police_query.py serve            # filter UI in your browser
+  python3 police_query.py serve            # explorer for all forces in your browser
+  python3 police_query.py report --force norfolk --from 2026-01 --to 2026-03 --out norfolk.html
   python3 police_query.py forces
   python3 police_query.py categories
   python3 police_query.py query --force norfolk --from 2026-01 --to 2026-03
@@ -327,21 +328,26 @@ def write_html(path, s, force, names):
     with open(path, "w") as f:
         f.write(render(s, force, names))
 
-# ---------------------------------------------------------------- local web UI
+# ---------------------------------------------------------------- explorer & reports
 
-def serve(port, open_browser=True):
-    """Serve the filter UI on localhost; it queries the API live for any force and date range."""
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAGE_SHELL = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+              '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+              '</head><body>{}</body></html>')
+
+
+def explorer_page():
+    with open(os.path.join(HERE, "web", "explorer.html")) as f:
+        return f.read()
+
+
+def serve(port, data_path, open_browser=True):
+    """Serve the explorer and its dataset on localhost."""
     import http.server
     import webbrowser
-    here = os.path.dirname(os.path.abspath(__file__))
-    page_path = os.path.join(here, "web", "explorer.html")
-    shell = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
-             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-             '</head><body>{}</body></html>')
-    lock = threading.Lock()
 
     class Handler(http.server.BaseHTTPRequestHandler):
-        def _send(self, code, body, ctype="application/json"):
+        def _send(self, code, body, ctype):
             data = body if isinstance(body, bytes) else body.encode()
             self.send_response(code)
             self.send_header("Content-Type", ctype + "; charset=utf-8")
@@ -351,30 +357,16 @@ def serve(port, open_browser=True):
             self.wfile.write(data)
 
         def log_message(self, fmt, *args):
-            sys.stderr.write("  " + (fmt % args) + "\n")
+            pass
 
         def do_GET(self):
-            u = urllib.parse.urlparse(self.path)
-            q = dict(urllib.parse.parse_qsl(u.query))
-            try:
-                if u.path in ("/", "/index.html"):
-                    with open(page_path) as f:
-                        return self._send(200, shell.format(f.read()), "text/html")
-                if u.path == "/api/forces":
-                    return self._send(200, json.dumps(api("forces", cache=False)))
-                if u.path == "/api/dates":
-                    return self._send(200, json.dumps([d["date"] for d in api("crimes-street-dates", cache=False)]))
-                if u.path == "/api/aggregate":
-                    force = resolve_force(q["force"])
-                    months = months_between(q["from"], q["to"])
-                    with lock:  # one heavy query at a time keeps us under the API rate limit
-                        crimes = fetch_force_crimes(force["id"], months)
-                    return self._send(200, json.dumps(aggregate({force["id"]: crimes}, [force], months)))
-                return self._send(404, json.dumps({"error": "not found"}))
-            except SystemExit as e:
-                return self._send(400, json.dumps({"error": str(e)}))
-            except Exception as e:  # report to the page rather than dropping the connection
-                return self._send(500, json.dumps({"error": str(e)}))
+            path = urllib.parse.urlparse(self.path).path
+            if path in ("/", "/index.html"):
+                return self._send(200, PAGE_SHELL.format(explorer_page()), "text/html")
+            if path == "/data.json":
+                with open(data_path, "rb") as f:
+                    return self._send(200, f.read(), "application/json")
+            return self._send(404, "not found", "text/plain")
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}/"
@@ -386,6 +378,43 @@ def serve(port, open_browser=True):
     except KeyboardInterrupt:
         pass
 
+
+def build_report(data_path, out, force=None, start=None, end=None, view=None):
+    """Write a self-contained HTML report (the explorer with its data embedded and preset)."""
+    import dataset as dsmod
+    ds = dsmod.load(data_path)
+    months = ds["months"]
+    end = end or months[-1]
+    start = start or months[max(0, len(months) - 12)]
+    if force:
+        ids = {f["id"] for f in ds["forces"]}
+        if force not in ids:
+            match = [f["id"] for f in ds["forces"] if force.lower() in (f["id"], f["name"].lower())
+                     or force.lower() in f["name"].lower()]
+            if len(match) != 1:
+                sys.exit(f"Unknown force '{force}'. Options: {', '.join(sorted(ids))}")
+            force = match[0]
+    # Keep the chosen months plus the same months a year earlier (for change figures).
+    sel = [m for m in months if start <= m <= end]
+    if not sel:
+        sys.exit(f"No data between {start} and {end}. Data covers {months[0]}..{months[-1]}.")
+    keep = set(sel) | {f"{int(m[:4]) - 1}{m[4:]}" for m in sel}
+    idx = {i for i, m in enumerate(months) if m in keep}
+    new_months = [m for m in months if m in keep]
+    remap = {old: new for new, old in enumerate(sorted(idx))}
+    ds = dict(ds, months=new_months,
+              rows=[[f, remap[m], c, o, n] for f, m, c, o, n in ds["rows"] if m in idx])
+    preset = {"view": view or ("force" if force else "national"), "force": force, "from": start, "to": end}
+    page = explorer_page()
+    title = (next(f["name"] for f in ds["forces"] if f["id"] == force) if force else "All Forces") + " Crime Report"
+    page = page.replace("<title>Police Crime Explorer</title>", f"<title>{html.escape(title)}</title>", 1)
+    embed = ('<script type="application/json" id="embedded-data">'
+             + json.dumps(ds, separators=(",", ":")).replace("<", "\\u003c") + "</script>"
+             + f"<script>window.REPORT_PRESET = {json.dumps(preset)};</script>")
+    with open(out, "w") as f:
+        f.write(PAGE_SHELL.format(embed + page))
+    return out
+
 # ---------------------------------------------------------------- CLI
 
 def main():
@@ -395,9 +424,17 @@ def main():
     sc = sub.add_parser("categories", help="list crime categories")
     sc.add_argument("--month", default=None)
     sub.add_parser("dates", help="list months with data available")
-    sv = sub.add_parser("serve", help="open the filter UI in your browser (live API queries)")
+    sv = sub.add_parser("serve", help="open the explorer (all forces) in your browser")
     sv.add_argument("--port", type=int, default=8765)
+    sv.add_argument("--data", default=os.path.join(HERE, "web", "data.json"))
     sv.add_argument("--no-browser", action="store_true")
+    rp = sub.add_parser("report", help="write a self-contained HTML report for a force or all forces")
+    rp.add_argument("--force", help="force id or name; omit for an all-forces report")
+    rp.add_argument("--from", dest="start", help="YYYY-MM (default: 12 months before the latest)")
+    rp.add_argument("--to", dest="end", help="YYYY-MM (default: latest month)")
+    rp.add_argument("--view", choices=["national", "compare", "force"], help="page to open on")
+    rp.add_argument("--data", default=os.path.join(HERE, "web", "data.json"))
+    rp.add_argument("--out", required=True)
 
     q = sub.add_parser("query", help="crime & outcome summary for a force and date range")
     q.add_argument("--force", required=True, help="force id or name, e.g. norfolk")
@@ -418,7 +455,10 @@ def main():
         print_table(["id", "name"], [[f["id"], f["name"]] for f in api("forces", cache=False)])
         return
     if a.cmd == "serve":
-        serve(a.port, not a.no_browser)
+        serve(a.port, a.data, not a.no_browser)
+        return
+    if a.cmd == "report":
+        print("Report written:", build_report(a.data, a.out, a.force, a.start, a.end, a.view))
         return
     if a.cmd == "dates":
         print("\n".join(d["date"] for d in api("crimes-street-dates", cache=False)))

@@ -3,39 +3,49 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: sticky filter bar over a single reading column; summary tiles, then trend, then tables. */
+/* Layout: tabbed views (national / compare / force) under one sticky filter bar; summary first, detail below. */
 :root{
   --bg:#f4f5f7; --surface:#ffffff; --text:#17191d; --muted:#5d636e; --line:#e1e4e9; --hover:#f0f3f8;
-  --accent:#1757ac; --accent-ink:#ffffff; --bar:#2370cd; --track:#eceff3; --chip:#ffffff; --chip-on:#e3eefc; --chip-on-line:#84b9f3;
+  --accent:#1757ac; --accent-ink:#ffffff; --bar:#2370cd; --bar-hi:#0e3d7e; --ref:#8a9099; --track:#eceff3;
+  --chip:#ffffff; --chip-on:#e3eefc; --chip-on-line:#84b9f3;
+  --up:#c8383a; --down:#2370cd; --zero:#efefef;
   --s1:#cce3fd; --s2:#9dc8f7; --s3:#6aabf1; --s4:#338ced; --s5:#2370cd; --s6:#1757ac; --s7:#0e3d7e;
-  --ink-hi:#ffffff; --ink-step:4;
   --font:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#111214; --surface:#1a1b1e; --text:#eceef1; --muted:#a2a8b2; --line:#2d3035; --hover:#23262b;
-    --accent:#6aabf1; --accent-ink:#0b1320; --bar:#519ced; --track:#26292e; --chip:#1a1b1e; --chip-on:#16304f; --chip-on-line:#338ced;
+    --accent:#6aabf1; --accent-ink:#0b1320; --bar:#519ced; --bar-hi:#cce3fd; --ref:#7d838c; --track:#26292e;
+    --chip:#1a1b1e; --chip-on:#16304f; --chip-on-line:#338ced;
+    --up:#ec6b6c; --down:#6aabf1; --zero:#383838;
     --s1:#0e3d7e; --s2:#0f4a96; --s3:#1757ac; --s4:#1b64be; --s5:#257de0; --s6:#519ced; --s7:#9dc8f7;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#111214; --surface:#1a1b1e; --text:#eceef1; --muted:#a2a8b2; --line:#2d3035; --hover:#23262b;
-  --accent:#6aabf1; --accent-ink:#0b1320; --bar:#519ced; --track:#26292e; --chip:#1a1b1e; --chip-on:#16304f; --chip-on-line:#338ced;
+  --accent:#6aabf1; --accent-ink:#0b1320; --bar:#519ced; --bar-hi:#cce3fd; --ref:#7d838c; --track:#26292e;
+  --chip:#1a1b1e; --chip-on:#16304f; --chip-on-line:#338ced;
+  --up:#ec6b6c; --down:#6aabf1; --zero:#383838;
   --s1:#0e3d7e; --s2:#0f4a96; --s3:#1757ac; --s4:#1b64be; --s5:#257de0; --s6:#519ced; --s7:#9dc8f7;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 var(--font)}
-.wrap{max-width:1160px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-header.top{padding-block:24px 14px}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{padding-block:22px 0}
 h1{font-size:24px;margin:0;letter-spacing:-.01em;text-wrap:balance}
 h2{font-size:17px;margin:0;text-wrap:balance}
 .sub{color:var(--muted);margin:4px 0 0}
 .note{color:var(--muted);font-size:13px;margin:4px 0 12px}
+nav.tabs{display:flex;gap:4px;margin-top:14px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav.tabs a{padding:9px 14px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14px;border-bottom:2px solid transparent;white-space:nowrap}
+nav.tabs a[aria-current="page"]{color:var(--text);border-bottom-color:var(--accent)}
+nav.tabs a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
-.filters{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
-.filters .wrap{padding-block:12px;display:flex;flex-direction:column;gap:10px}
+.filters{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.filters .wrap{padding-block:10px;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field label,.lbl{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
@@ -43,17 +53,14 @@ select,button{font:inherit;color:var(--text)}
 select{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 30px 7px 10px;min-width:0;max-width:100%;
   appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
   background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
-select#force{min-width:220px}
+select#force{min-width:230px}
 .quick{display:flex;gap:6px;flex-wrap:wrap}
 .btn{border:1px solid var(--line);background:var(--chip);border-radius:7px;padding:7px 11px;font-size:13px;cursor:pointer}
 .btn:hover{background:var(--hover)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
-.btn[aria-pressed="true"]{background:var(--chip-on);border-color:var(--chip-on-line)}
-.btn:focus-visible,select:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn:focus-visible,select:focus-visible,.chip:focus-visible,.link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer;user-select:none}
 .chip[aria-pressed="true"]{background:var(--chip-on);border-color:var(--chip-on-line);font-weight:500}
-.chip-tools{display:flex;gap:10px;align-items:center}
 .link{background:none;border:0;padding:0;color:var(--accent);font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .toggle{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
 .toggle input{accent-color:var(--accent);width:16px;height:16px}
@@ -61,10 +68,11 @@ details.types summary{cursor:pointer;font-size:13px;color:var(--muted);list-styl
 details.types summary::-webkit-details-marker{display:none}
 details.types summary::before{content:"▸";font-size:11px;transition:transform .15s}
 details.types[open] summary::before{transform:rotate(90deg)}
-details.types .chips{margin-top:8px}
+.types-body{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .status{font-size:13px;color:var(--muted)}
-.status.err{color:#c0392b}
+.status.err{color:var(--up)}
 main.wrap{padding-block:18px 40px;display:flex;flex-direction:column;gap:16px}
+.view{display:flex;flex-direction:column;gap:16px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:13px 15px;min-width:0}
 .tile .k{color:var(--muted);font-size:12.5px}
@@ -75,35 +83,63 @@ section.card{background:var(--surface);border:1px solid var(--line);border-radiu
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th{font-size:12px;color:var(--muted);font-weight:600}
+th{font-size:12px;color:var(--muted);font-weight:600;vertical-align:bottom}
 th:first-child,td:first-child{text-align:left}
 tbody tr:hover td{background:var(--hover)}
 tr.total td{font-weight:650;border-bottom:none}
 tr.total:hover td{background:transparent}
-.barcell{width:30%;min-width:120px}
+tr.hi td{font-weight:650}
+.barcell{width:28%;min-width:120px}
 .bar{height:10px;background:var(--track);border-radius:4px;overflow:hidden}
 .bar>span{display:block;height:100%;background:var(--bar);border-radius:0 4px 4px 0}
+.chg{font-weight:600}
+.chg.up{color:var(--up)} .chg.down{color:var(--down)} .chg.na{color:var(--muted);font-weight:400}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{border:0;background:transparent;padding:6px 12px;font-size:13px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--text);color:var(--surface)}
-.matrix th.o{white-space:normal;vertical-align:bottom;min-width:84px;max-width:110px;text-align:center;line-height:1.2}
+.matrix th.o{white-space:normal;min-width:84px;max-width:110px;text-align:center;line-height:1.2}
 .matrix td.c{text-align:center;padding:7px 6px;border:2px solid var(--surface);font-size:13px}
 .matrix td.c.zero{color:var(--muted)}
-.matrix tbody tr:hover td.c{filter:brightness(.97)}
-.legend{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.legend{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
 .legend .ramp{display:flex}
 .legend .ramp i{width:22px;height:10px;display:block}
-#trend{width:100%;height:200px;display:block}
-#trend text{fill:var(--muted);font-size:11px;font-family:var(--font)}
-#trend .grid{stroke:var(--line);stroke-width:1}
-#trend .b{fill:var(--bar)}
-#trend .hit{fill:transparent;cursor:default}
-#trend .hit:hover + .b, #trend g:hover .b{filter:brightness(1.15)}
+.key{display:inline-flex;align-items:center;gap:6px}
+.key i{display:inline-block;width:16px;height:3px;border-radius:2px}
+.key i.sq{width:10px;height:10px;border-radius:2px}
+svg.chart{width:100%;display:block;overflow:visible}
+svg.chart text{fill:var(--muted);font-size:11px;font-family:var(--font)}
+svg.chart text.lab{fill:var(--text);font-size:12px}
+svg.chart text.lab.hi{font-weight:700}
+svg.chart .grid{stroke:var(--line);stroke-width:1}
+svg.chart .axis{stroke:var(--muted);stroke-width:1}
+svg.chart .b{fill:var(--bar)}
+svg.chart .b.hi{fill:var(--bar-hi)}
+svg.chart .b.inc{opacity:.35}
+svg.chart .b.up{fill:var(--up)} svg.chart .b.down{fill:var(--down)}
+svg.chart .refline{stroke:var(--text);stroke-width:1.5;stroke-dasharray:4 3}
+svg.chart .ln{fill:none;stroke:var(--bar);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+svg.chart .ln.ref{stroke:var(--ref)}
+svg.chart .hit{fill:transparent}
+svg.chart g.r:hover .b{filter:brightness(1.12)}
+svg.chart g.r:hover rect.hit{fill:var(--hover)}
+.multiples{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.mini{border:1px solid var(--line);border-radius:8px;padding:8px 10px 6px;min-width:0;cursor:pointer;background:var(--surface)}
+.mini:hover{background:var(--hover)}
+.mini.hi{border-color:var(--chip-on-line);box-shadow:inset 0 0 0 1px var(--chip-on-line)}
+.mini .t{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini .c{font-size:12px}
+.mini svg{width:100%;height:46px;display:block}
+.mini svg .ln{fill:none;stroke:var(--bar);stroke-width:2;stroke-linejoin:round}
+.mini svg .ln.ref{stroke:var(--ref);stroke-width:1.5}
 #tip{position:fixed;pointer-events:none;background:var(--text);color:var(--surface);padding:7px 10px;border-radius:6px;
-  font-size:12.5px;line-height:1.35;opacity:0;transition:opacity .08s;max-width:270px;z-index:20}
+  font-size:12.5px;line-height:1.35;opacity:0;transition:opacity .08s;max-width:280px;z-index:20}
+.warn{border:1px solid var(--line);border-left:4px solid var(--up);background:var(--surface);border-radius:8px;padding:10px 14px;font-size:13.5px}
+.warn b{font-weight:650}
 .empty{padding:28px;text-align:center;color:var(--muted)}
-footer{color:var(--muted);font-size:12.5px}
-.loading main{opacity:.45;pointer-events:none}
+footer{color:var(--muted);font-size:12.5px;line-height:1.5}
+.only-force,.only-compare{display:none}
+body[data-view="force"] .only-force{display:flex}
+body[data-view="compare"] .only-compare{display:flex}
 @media (max-width:640px){
   h1{font-size:21px}
   select#force{min-width:0;width:100%}
@@ -115,14 +151,19 @@ footer{color:var(--muted);font-size:12.5px}
 
 <header class="top wrap">
   <h1>Police Crime Explorer</h1>
-  <p class="sub" id="subtitle">Recorded crime and outcomes from data.police.uk</p>
+  <p class="sub" id="subtitle">Recorded crime and outcomes for every police force, from data.police.uk</p>
+  <nav class="tabs" aria-label="Reports">
+    <a href="#national" data-view="national">All forces</a>
+    <a href="#compare" data-view="compare">Compare forces</a>
+    <a href="#force" data-view="force">Force report</a>
+  </nav>
 </header>
 
 <div class="filters" role="search" aria-label="Filters">
   <div class="wrap">
     <div class="row">
-      <div class="field grow">
-        <label for="force">Police force</label>
+      <div class="field grow only-force only-compare" id="forceField">
+        <label for="force" id="forceLabel">Police force</label>
         <select id="force"></select>
       </div>
       <div class="field">
@@ -143,217 +184,322 @@ footer{color:var(--muted);font-size:12.5px}
         </div>
       </div>
       <label class="toggle"><input type="checkbox" id="asb"> Count anti-social behaviour as crime</label>
-      <button class="btn primary" id="apply" hidden>Run query</button>
     </div>
-    <details class="types" id="typesBox" open>
+    <details class="types" id="typesBox">
       <summary><span class="lbl">Crime types</span> <span id="typesSummary">All</span></summary>
-      <div class="chip-tools" style="margin-top:8px">
-        <button class="link" id="allTypes">Select all</button>
-        <button class="link" id="noTypes">Clear</button>
+      <div class="types-body">
+        <div style="display:flex;gap:12px"><button class="link" id="allTypes">Select all</button><button class="link" id="noTypes">Clear</button></div>
+        <div class="chips" id="chips"></div>
       </div>
-      <div class="chips" id="chips"></div>
     </details>
     <div class="status" id="status" aria-live="polite"></div>
   </div>
 </div>
 
-<main class="wrap" id="main">
-  <div class="tiles" id="tiles"></div>
+<main class="wrap">
+  <!-- ===================== ALL FORCES ===================== -->
+  <div class="view" id="v-national">
+    <div class="warn" id="n-warn" hidden></div>
+    <div class="tiles" id="n-tiles"></div>
+    <section class="card">
+      <h2>Recorded crime per month, all forces</h2>
+      <p class="note" id="n-trendNote"></p>
+      <svg class="chart" id="n-trend" height="220" role="img" aria-label="Recorded crime per month, all forces"></svg>
+    </section>
+    <section class="card">
+      <h2>Crime by type, all forces</h2>
+      <p class="note" id="n-typeNote"></p>
+      <div class="scroll"><table id="n-types"></table></div>
+    </section>
+    <section class="card">
+      <h2>Outcomes, all forces</h2>
+      <p class="note">Outcome groups combine the published outcome categories; the detailed list follows.</p>
+      <div class="scroll"><table id="n-groups"></table></div>
+      <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Detailed outcome categories</summary>
+        <div class="scroll"><table id="n-outcomes"></table></div></details>
+    </section>
+    <section class="card">
+      <div class="head"><div><h2>Outcomes by crime type, all forces</h2>
+        <p class="note">Share of each crime type's crimes in each outcome group.</p></div></div>
+      <div class="scroll"><table class="matrix" id="n-matrix"></table></div>
+      <div class="legend"><span>0%</span><span class="ramp ramp-el"></span><span>100% of crime type</span></div>
+    </section>
+  </div>
 
-  <section class="card">
-    <h2>Recorded crime per month</h2>
-    <p class="note" id="trendNote"></p>
-    <svg id="trend" role="img" aria-label="Recorded crime per month"></svg>
-  </section>
-
-  <section class="card">
-    <h2>Recorded crime by type</h2>
-    <p class="note" id="basisNote"></p>
-    <div class="scroll"><table id="crimeTable"></table></div>
-  </section>
-
-  <section class="card">
-    <h2>Outcome overview</h2>
-    <p class="note">Latest outcome for every crime in the selection, all selected crime types combined.</p>
-    <div class="scroll"><table id="overallTable"></table></div>
-  </section>
-
-  <section class="card">
-    <div class="head">
-      <div>
-        <h2>Outcomes by crime type</h2>
-        <p class="note">Shading shows the share of each crime type's crimes with that outcome.</p>
+  <!-- ===================== COMPARE ===================== -->
+  <div class="view" id="v-compare" hidden>
+    <section class="card">
+      <div class="head">
+        <div>
+          <h2 id="c-title">Compare forces</h2>
+          <p class="note" id="c-note"></p>
+      <div class="warn" id="c-warn" hidden style="margin-bottom:10px"></div>
+        </div>
+        <div class="field">
+          <label for="metric">Measure</label>
+          <select id="metric"></select>
+        </div>
       </div>
-      <div class="seg" role="group" aria-label="Show values as">
-        <button data-mode="pct" aria-pressed="true">% of type</button>
-        <button data-mode="n" aria-pressed="false">Count</button>
+      <div class="legend" id="c-legend" style="margin:0 0 8px"></div>
+      <svg class="chart" id="c-chart" role="img" aria-label="Forces ranked by the selected measure"></svg>
+    </section>
+    <section class="card">
+      <div class="head">
+        <div>
+          <h2>Trends by force</h2>
+          <p class="note">Each force's monthly recorded crime as an index (its own average month = 100), against all forces in grey. Sorted by change on the same period a year earlier. Gaps and * mark incomplete months. Select a force to open its report.</p>
+        </div>
       </div>
-    </div>
-    <div class="scroll"><table class="matrix" id="matrix"></table></div>
-    <div class="legend"><span>0%</span><span class="ramp" id="ramp"></span><span>100% of crime type</span></div>
-  </section>
+      <div class="legend" style="margin:0 0 10px">
+        <span class="key"><i style="background:var(--bar)"></i>Force</span>
+        <span class="key"><i style="background:var(--ref)"></i>All forces</span>
+      </div>
+      <div class="multiples" id="c-multiples"></div>
+    </section>
+  </div>
 
-  <footer id="footer">Source: data.police.uk (street-level crimes by neighbourhood plus crimes without a location, de-duplicated).
-    Outcomes are each crime's latest status when the data was collected. Contains public sector information licensed under the Open Government Licence v3.0.</footer>
+  <!-- ===================== FORCE REPORT ===================== -->
+  <div class="view" id="v-force" hidden>
+    <div class="warn" id="f-warn" hidden></div>
+    <div class="tiles" id="f-tiles"></div>
+    <section class="card">
+      <h2>Recorded crime per month</h2>
+      <p class="note" id="f-trendNote"></p>
+      <svg class="chart" id="f-trend" height="220" role="img" aria-label="Recorded crime per month for this force"></svg>
+    </section>
+    <section class="card">
+      <h2>Trend compared with all forces</h2>
+      <p class="note">Monthly recorded crime as an index, where each series' average month = 100. Compares shape, not volume.</p>
+      <div class="legend" style="margin:0 0 6px">
+        <span class="key"><i style="background:var(--bar)"></i><span id="f-key">Force</span></span>
+        <span class="key"><i style="background:var(--ref)"></i>All forces</span>
+      </div>
+      <svg class="chart" id="f-index" height="200" role="img" aria-label="Indexed trend: force and all forces"></svg>
+    </section>
+    <section class="card">
+      <h2>Crime by type</h2>
+      <p class="note" id="f-typeNote"></p>
+      <div class="scroll"><table id="f-types"></table></div>
+    </section>
+    <section class="card">
+      <h2>Outcome profile compared with all forces</h2>
+      <p class="note">Share of crimes in each outcome group. The difference is in percentage points; bars show how far this force sits above or below all forces.</p>
+      <div class="scroll"><table id="f-groups"></table></div>
+      <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Detailed outcome categories</summary>
+        <div class="scroll"><table id="f-outcomes"></table></div></details>
+    </section>
+    <section class="card">
+      <div class="head">
+        <div><h2>Outcomes by crime type</h2>
+          <p class="note">Shading shows the share of each crime type's crimes with that outcome.</p></div>
+        <div class="seg" role="group" aria-label="Show values as">
+          <button data-mode="pct" aria-pressed="true">% of type</button>
+          <button data-mode="n" aria-pressed="false">Count</button>
+        </div>
+      </div>
+      <div class="scroll"><table class="matrix" id="f-matrix"></table></div>
+      <div class="legend"><span>0%</span><span class="ramp ramp-el"></span><span>100% of crime type</span></div>
+    </section>
+  </div>
+
+  <footer id="footer"></footer>
 </main>
 <div id="tip" role="tooltip"></div>
 
 <script>
 (() => {
 const $ = id => document.getElementById(id);
-const fmt = n => n.toLocaleString('en-GB');
+const fmt = n => Math.round(n).toLocaleString('en-GB');
 const pc = (n, d) => d ? 100 * n / d : 0;
-const pcs = (n, d) => pc(n, d).toFixed(1) + '%';
+const pcs = (n, d, dp = 1) => pc(n, d).toFixed(dp) + '%';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mName = m => new Date(m + '-01T00:00:00').toLocaleString('en-GB', {month: 'short', year: 'numeric'});
-const ASB = 'anti-social-behaviour';
+const mShort = m => mName(m).replace(' 20', " '");
+const sum = a => a.reduce((x, y) => x + y, 0);
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const ASB = 'anti-social-behaviour';
 
-// ------------------------------------------------------------ data sources
-// "static": data.json beside the page (hosted). "live": served by `police_query.py serve`, which queries the API.
-let mode = 'static';
-let DS = null;                 // current dataset {forces, months, categories, outcomes, rows}
-let forceOptions = [];         // [{id,name}]
-let allMonths = [];
-const state = {force: null, from: null, to: null, cats: null, asb: false, view: 'pct'};
+// Outcome groups: our grouping of the published outcome categories (labelled as such on the page).
+const GROUPS = [
+  {id: 'court', name: 'Charged or court outcome', re: /court|charged|prison|fined|guilty|sentence|discharge|compensation|deprived|otherwise dealt|crown/i},
+  {id: 'ooc', name: 'Out-of-court resolution', re: /local resolution|caution|penalty notice|possession warning|cannabis warning|community resolution/i},
+  {id: 'nosus', name: 'No suspect identified', re: /no suspect identified/i},
+  {id: 'unable', name: 'Unable to prosecute suspect', re: /unable to prosecute/i},
+  {id: 'npi', name: 'Not in the public interest', re: /public interest/i},
+  {id: 'other', name: 'Passed to another organisation', re: /another organisation/i},
+  {id: 'open', name: 'Open or no update', re: /under investigation|status update unavailable|no outcome recorded|awaiting/i},
+];
+// 'awaiting court outcome' should count as court: test court first, open last.
+function groupOf(o) {
+  for (const g of GROUPS) if (g.re.test(o)) return g.id;
+  return 'open';
+}
 
-async function getJSON(url) {
-  const r = await fetch(url);
+let DS = null, ALL_MONTHS = [];
+let catIds = [], asbIdx = -1, outGroup = [], forceById = new Map();
+const state = {view: 'national', force: null, from: null, to: null, cats: null, asb: false, matrix: 'pct', metric: 'volume'};
+
+async function loadData() {
+  const emb = document.getElementById('embedded-data');
+  if (emb) return JSON.parse(emb.textContent);
+  const r = await fetch('data.json');
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
   return r.json();
 }
 
 async function init() {
-  setStatus('Loading data…');
-  try {
-    const live = await fetch('api/forces').then(r => r.ok ? r.json() : null).catch(() => null);
-    if (live && Array.isArray(live)) {
-      mode = 'live';
-      forceOptions = live.sort((a, b) => a.name.localeCompare(b.name));
-      allMonths = (await getJSON('api/dates')).sort();
-      $('apply').hidden = false;
-    } else {
-      DS = await getJSON('data.json');
-      forceOptions = DS.forces;
-      allMonths = DS.months;
-    }
-  } catch (e) {
-    setStatus('Could not load data: ' + e.message, true);
-    return;
-  }
+  setStatus('Loading data for all forces…');
+  try { DS = await loadData(); } catch (e) { setStatus('Could not load the data: ' + e.message + '. Reload the page to try again.', true); return; }
+  ALL_MONTHS = DS.months.slice();
+  catIds = DS.categories.map(c => c.id);
+  asbIdx = catIds.indexOf(ASB);
+  outGroup = DS.outcomes.map(groupOf);
+  DS.forces.forEach((f, i) => forceById.set(f.id, i));
+  detectIncomplete();
+  const preset = window.REPORT_PRESET || {};
   const saved = store.get('pce.force');
-  state.force = forceOptions.some(f => f.id === saved) ? saved
-              : (forceOptions.find(f => f.id === 'norfolk') || forceOptions[0]).id;
-  state.to = allMonths[allMonths.length - 1];
-  state.from = allMonths[Math.max(0, allMonths.length - 3)];
-  // Default to Jan-Mar 2026 when present, matching the original question.
-  if (allMonths.includes('2026-01') && allMonths.includes('2026-03')) { state.from = '2026-01'; state.to = '2026-03'; }
+  state.force = preset.force && forceById.has(preset.force) ? preset.force
+    : forceById.has(saved) ? saved : (forceById.has('norfolk') ? 'norfolk' : DS.forces[0].id);
+  state.to = preset.to && ALL_MONTHS.includes(preset.to) ? preset.to : ALL_MONTHS[ALL_MONTHS.length - 1];
+  state.from = preset.from && ALL_MONTHS.includes(preset.from) ? preset.from : ALL_MONTHS[Math.max(0, ALL_MONTHS.length - 12)];
+  state.cats = new Set(catIds.filter(id => id !== ASB));
   buildControls();
-  if (mode === 'live') await runLive(); else { setStatus(''); render(); }
+  const fromHash = location.hash.slice(1);
+  setView(['national', 'compare', 'force'].includes(fromHash) ? fromHash : (preset.view || 'national'), false);
+  setStatus('');
+  const src = DS.sources || {};
+  $('footer').innerHTML = `Source: data.police.uk. ${src.archive ? `Bulk archive to ${esc(mName(src.archive))}` : 'API'}` +
+    `${src.api_months && src.api_months.length ? `, with ${esc(src.api_months.map(mName).join(', '))} added from the API` : ''}. ` +
+    `Data prepared ${esc(DS.generated)}. Outcomes are each crime's latest status when the data was published, so recent months show more open cases. ` +
+    `Greater Manchester Police does not publish data to police.uk and is not included. ` +
+    `Outcome groups are this tool's grouping of the published categories. Volumes are not adjusted for population, so compare forces on shares, outcome rates and trends rather than raw counts. ` +
+    `Contains public sector information licensed under the Open Government Licence v3.0.`;
 }
 
-async function runLive() {
-  document.body.classList.add('loading');
-  const f = forceOptions.find(x => x.id === state.force);
-  setStatus(`Querying data.police.uk for ${f ? f.name : state.force}, ${mName(state.from)} – ${mName(state.to)}. Larger forces and longer ranges take a minute or two…`);
-  try {
-    DS = await getJSON(`api/aggregate?force=${encodeURIComponent(state.force)}&from=${state.from}&to=${state.to}`);
-    setStatus('');
-    if (state.cats === null) state.cats = new Set(DS.categories.map(c => c.id).filter(id => id !== ASB));
-    buildChips();
-    render();
-  } catch (e) {
-    setStatus('Query failed: ' + e.message + '. Check the force and dates, then run the query again.', true);
-  } finally {
-    document.body.classList.remove('loading');
-  }
+// A force-month is incomplete when it is missing or below 60% of the force's median month (all crime types).
+let INCOMPLETE = [];   // per force: Set of month strings
+function detectIncomplete() {
+  const tot = DS.forces.map(() => new Array(DS.months.length).fill(0));
+  for (const [f, m, c, o, n] of DS.rows) tot[f][m] += n;
+  INCOMPLETE = tot.map(arr => {
+    const nz = arr.filter(v => v > 0).sort((a, b) => a - b);
+    const med = nz.length ? nz[Math.floor(nz.length / 2)] : 0;
+    return new Set(DS.months.filter((m, i) => arr[i] < 0.6 * med || arr[i] === 0));
+  });
 }
+const incIn = (fi, months) => months.filter(m => INCOMPLETE[fi].has(m));
+function fmtMonths(ms) { return ms.length > 4 ? `${mName(ms[0])} – ${mName(ms[ms.length - 1])} (${ms.length} months)` : ms.map(mName).join(', '); }
 
 function setStatus(msg, err) { const s = $('status'); s.textContent = msg; s.classList.toggle('err', !!err); }
 
 // ------------------------------------------------------------ controls
 function buildControls() {
-  $('force').innerHTML = forceOptions.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+  const forces = DS.forces.slice().sort((a, b) => a.name.localeCompare(b.name));
+  $('force').innerHTML = forces.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
   $('force').value = state.force;
-  const opts = allMonths.map(m => `<option value="${m}">${mName(m)}</option>`).join('');
+  const opts = ALL_MONTHS.map(m => `<option value="${m}">${mName(m)}</option>`).join('');
   $('from').innerHTML = opts; $('to').innerHTML = opts;
   $('from').value = state.from; $('to').value = state.to;
-  if (mode === 'static') {
-    state.cats = new Set(DS.categories.map(c => c.id).filter(id => id !== ASB));
-    buildChips();
-  }
-  const changed = () => { mode === 'live' ? markDirty() : render(); };
-  $('force').onchange = e => { state.force = e.target.value; store.set('pce.force', state.force); changed(); };
-  $('from').onchange = e => { state.from = e.target.value; if (state.from > state.to) { state.to = state.from; $('to').value = state.to; } changed(); };
-  $('to').onchange = e => { state.to = e.target.value; if (state.to < state.from) { state.from = state.to; $('from').value = state.from; } changed(); };
+  $('force').onchange = e => { state.force = e.target.value; store.set('pce.force', state.force); render(); };
+  $('from').onchange = e => { state.from = e.target.value; if (state.from > state.to) { state.to = state.from; $('to').value = state.to; } render(); };
+  $('to').onchange = e => { state.to = e.target.value; if (state.to < state.from) { state.from = state.to; $('from').value = state.from; } render(); };
   $('quick').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    const n = b.dataset.n === 'all' ? allMonths.length : +b.dataset.n;
-    state.to = allMonths[allMonths.length - 1];
-    state.from = allMonths[Math.max(0, allMonths.length - n)];
-    $('from').value = state.from; $('to').value = state.to;
-    changed();
+    const n = b.dataset.n === 'all' ? ALL_MONTHS.length : +b.dataset.n;
+    state.to = ALL_MONTHS[ALL_MONTHS.length - 1];
+    state.from = ALL_MONTHS[Math.max(0, ALL_MONTHS.length - n)];
+    $('from').value = state.from; $('to').value = state.to; render();
   };
   $('asb').onchange = e => { state.asb = e.target.checked; render(); };
-  $('apply').onclick = () => { $('apply').classList.remove('dirty'); runLive(); };
-  $('allTypes').onclick = () => { state.cats = new Set(DS.categories.map(c => c.id).filter(id => id !== ASB)); syncChips(); render(); };
-  $('noTypes').onclick = () => { state.cats = new Set(); syncChips(); render(); };
-  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
-    state.view = b.dataset.mode;
-    document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
-    renderMatrix();
-  });
-  const steps = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7'];
-  $('ramp').innerHTML = steps.map(s => `<i style="background:var(${s})"></i>`).join('');
-}
-
-function markDirty() { setStatus('Filters changed. Select “Run query” to fetch this force and date range.'); }
-
-function buildChips() {
-  const cats = DS.categories.filter(c => c.id !== ASB);
-  $('chips').innerHTML = cats.map(c =>
-    `<button class="chip" data-id="${esc(c.id)}" aria-pressed="${state.cats.has(c.id)}">${esc(c.name)}</button>`).join('');
+  $('chips').innerHTML = DS.categories.filter(c => c.id !== ASB).map(c =>
+    `<button class="chip" data-id="${esc(c.id)}" aria-pressed="true">${esc(c.name)}</button>`).join('');
   $('chips').onclick = e => {
     const b = e.target.closest('.chip'); if (!b) return;
-    const id = b.dataset.id;
-    state.cats.has(id) ? state.cats.delete(id) : state.cats.add(id);
+    state.cats.has(b.dataset.id) ? state.cats.delete(b.dataset.id) : state.cats.add(b.dataset.id);
     syncChips(); render();
   };
+  $('allTypes').onclick = () => { state.cats = new Set(catIds.filter(id => id !== ASB)); syncChips(); render(); };
+  $('noTypes').onclick = () => { state.cats = new Set(); syncChips(); render(); };
+  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+    state.matrix = b.dataset.mode;
+    document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    render();
+  });
+  const metrics = [['volume', 'Recorded crime (count)'], ['perMonth', 'Average per month'], ['change', 'Change on same period a year earlier']]
+    .concat(GROUPS.map(g => ['g:' + g.id, g.name + ' (% of crimes)']));
+  $('metric').innerHTML = metrics.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+  $('metric').value = state.metric;
+  $('metric').onchange = e => { state.metric = e.target.value; render(); };
+  document.querySelectorAll('nav.tabs a').forEach(a => a.onclick = e => { e.preventDefault(); setView(a.dataset.view, true); });
+  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['national','compare','force'].includes(h) && h !== state.view) setView(h, false); });
+  const steps = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7'];
+  document.querySelectorAll('.ramp-el').forEach(el => el.innerHTML = steps.map(s => `<i style="background:var(${s})"></i>`).join(''));
   syncChips();
 }
+
+function setView(v, push) {
+  state.view = v;
+  document.body.dataset.view = v;
+  document.querySelectorAll('nav.tabs a').forEach(a => a.dataset.view === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  ['national', 'compare', 'force'].forEach(x => $('v-' + x).hidden = x !== v);
+  $('forceLabel').textContent = v === 'compare' ? 'Highlight force' : 'Police force';
+  if (push && location.hash !== '#' + v) { try { history.replaceState(null, '', '#' + v); } catch (e) { location.hash = v; } }
+  render();
+}
+
 function syncChips() {
   document.querySelectorAll('#chips .chip').forEach(b => b.setAttribute('aria-pressed', state.cats.has(b.dataset.id)));
-  const total = DS.categories.filter(c => c.id !== ASB).length;
-  $('typesSummary').textContent = state.cats.size === total ? 'All' : state.cats.size === 0 ? 'None selected'
-    : `${state.cats.size} of ${total} selected`;
+  const total = catIds.filter(id => id !== ASB).length;
+  $('typesSummary').textContent = state.cats.size === total ? 'All' : state.cats.size === 0 ? 'None selected' : `${state.cats.size} of ${total} selected`;
 }
 
 // ------------------------------------------------------------ aggregation
+function monthsBetween(a, b) { return ALL_MONTHS.filter(m => m >= a && m <= b); }
+function shiftYear(m, d) { const [y, mo] = m.split('-'); return `${+y + d}-${mo}`; }
+
+function newAgg() { return {total: 0, asb: 0, byCat: new Map(), byMonth: new Map(), out: new Map(), outCat: new Map(), groups: new Map(), groupCat: new Map()}; }
+function inc(map, k, n) { map.set(k, (map.get(k) || 0) + n); }
+
+// One pass over the rows: per-force aggregates for the selected period, plus the same months a year earlier.
 function compute() {
-  const fi = DS.forces.findIndex(f => f.id === state.force);
-  const months = allMonths.filter(m => m >= state.from && m <= state.to);
-  const mIdx = new Map(DS.months.map((m, i) => [m, i]));
-  const wanted = new Set(months.map(m => mIdx.get(m)).filter(i => i !== undefined));
-  const catIds = DS.categories.map(c => c.id);
-  const asbIdx = catIds.indexOf(ASB);
-  const byCat = new Map(), byCatMonth = new Map(), monthTot = new Map(), outcomes = new Map(), overall = new Map();
-  let total = 0, asb = 0;
+  const months = monthsBetween(state.from, state.to);
+  const prevMonths = months.map(m => shiftYear(m, -1));
+  const prevAvailable = prevMonths.every(m => ALL_MONTHS.includes(m));
+  const mCur = new Map(), mPrev = new Set();
+  DS.months.forEach((m, i) => { if (months.includes(m)) mCur.set(i, m); if (prevAvailable && prevMonths.includes(m)) mPrev.add(i); });
+  const want = new Set(catIds.map((id, i) => state.cats.has(id) ? i : -1).filter(i => i >= 0));
+  if (state.asb && asbIdx >= 0) want.add(asbIdx);
+  const forces = DS.forces.map(() => newAgg());
+  const all = newAgg();
+  const comparable = DS.forces.map((f, i) => prevAvailable && !incIn(i, months).length && !incIn(i, prevMonths).length);
+  let likeCur = 0, likePrev = 0;
+  const likeCatCur = new Map();
+  const prev = DS.forces.map(() => 0); let prevAll = 0;
   for (const [f, m, c, o, n] of DS.rows) {
-    if (f !== fi || !wanted.has(m)) continue;
-    const month = DS.months[m];
-    if (c === asbIdx) { asb += n; if (!state.asb) continue; }
-    else if (!state.cats.has(catIds[c])) continue;
-    total += n;
-    byCat.set(c, (byCat.get(c) || 0) + n);
-    if (!byCatMonth.has(c)) byCatMonth.set(c, new Map());
-    byCatMonth.get(c).set(month, (byCatMonth.get(c).get(month) || 0) + n);
-    monthTot.set(month, (monthTot.get(month) || 0) + n);
-    if (c === asbIdx) continue;
-    if (!outcomes.has(c)) outcomes.set(c, new Map());
-    outcomes.get(c).set(o, (outcomes.get(c).get(o) || 0) + n);
-    overall.set(o, (overall.get(o) || 0) + n);
+    if (mPrev.has(m)) { if (want.has(c)) { prev[f] += n; prevAll += n; if (comparable[f]) likePrev += n; } continue; }
+    const month = mCur.get(m); if (month === undefined) continue;
+    if (comparable[f] && want.has(c)) { likeCur += n; inc(likeCatCur, c, n); }
+    if (c === asbIdx) { forces[f].asb += n; all.asb += n; }
+    if (!want.has(c)) continue;
+    for (const A of [forces[f], all]) {
+      A.total += n; inc(A.byCat, c, n); inc(A.byMonth, month, n);
+      if (c === asbIdx) continue;
+      inc(A.out, o, n);
+      const g = outGroup[o]; inc(A.groups, g, n);
+      if (!A.outCat.has(c)) { A.outCat.set(c, new Map()); A.groupCat.set(c, new Map()); }
+      inc(A.outCat.get(c), o, n); inc(A.groupCat.get(c), g, n);
+    }
   }
-  return {fi, months, total, asb, byCat, byCatMonth, monthTot, outcomes, overall};
+  const change = (cur, p) => prevAvailable && p > 0 ? 100 * (cur - p) / p : null;
+  forces.forEach((A, i) => { A.prev = prev[i]; A.change = comparable[i] ? change(A.total, prev[i]) : null; A.outTotal = sum([...A.out.values()]);
+    A.incomplete = incIn(i, months); A.incompletePrev = prevAvailable ? incIn(i, prevMonths) : []; });
+  all.prev = likePrev; all.change = change(likeCur, likePrev); all.outTotal = sum([...all.out.values()]);
+  all.likeForces = comparable.filter(Boolean).length; all.likeCur = likeCur; all.likeCatCur = likeCatCur;
+  // Per-category change (all forces and selected force) needs per-category previous totals.
+  const prevCat = DS.forces.map(() => new Map()), prevCatAll = new Map();
+  if (prevAvailable) for (const [f, m, c, o, n] of DS.rows) if (mPrev.has(m) && want.has(c)) { inc(prevCat[f], c, n); if (comparable[f]) inc(prevCatAll, c, n); }
+  forces.forEach((A, i) => A.prevCat = prevCat[i]); all.prevCat = prevCatAll;
+  return {months, prevAvailable, forces, all, comparable};
 }
 
 // ------------------------------------------------------------ render
@@ -361,132 +507,330 @@ let R = null;
 function render() {
   if (!DS) return;
   R = compute();
-  const force = forceOptions.find(f => f.id === state.force) || {name: state.force};
   const period = R.months.length > 1 ? `${mName(R.months[0])} – ${mName(R.months[R.months.length - 1])}` : mName(R.months[0]);
-  $('subtitle').textContent = `${force.name} · ${period} · ${R.months.length} month${R.months.length > 1 ? 's' : ''}`;
-  if (R.fi < 0) {
-    ['tiles','crimeTable','overallTable','matrix'].forEach(id => $(id).innerHTML = '');
-    $('trend').innerHTML = '';
-    setStatus(mode === 'live' ? 'Select “Run query” to fetch this force.' : 'This force is not in the dataset.', mode !== 'live');
-    return;
-  }
-  $('basisNote').textContent = state.asb
-    ? 'Percentages are of all incidents, including anti-social behaviour.'
-    : `Percentages are of recorded crime, excluding anti-social behaviour (${fmt(R.asb)} ASB incidents in this period are not counted).`;
-  renderTiles(); renderTrend(); renderCrimeTable(); renderOverall(); renderMatrix();
+  const fname = DS.forces[forceById.get(state.force)].name;
+  const withData = R.forces.filter(A => A.total || A.asb).length;
+  const label = state.view === 'force' ? fname : state.view === 'compare' ? 'Compare forces' : `All forces (${withData} with data)`;
+  $('subtitle').textContent = `${label} · ${period} · ${R.months.length} month${R.months.length > 1 ? 's' : ''}`;
+  if (!state.cats.size && !state.asb) setStatus('No crime types selected. Choose at least one under Crime types.', true); else setStatus('');
+  if (state.view === 'national') renderNational();
+  else if (state.view === 'compare') renderCompare();
+  else renderForce();
 }
 
 const catName = i => DS.categories[i].name;
 const outName = i => DS.outcomes[i];
+const groupName = id => GROUPS.find(g => g.id === id).name;
 const sortDesc = m => [...m.entries()].sort((a, b) => b[1] - a[1]);
+const chg = v => v === null || !isFinite(v) ? '<span class="chg na">n/a</span>'
+  : `<span class="chg ${v > 0.05 ? 'up' : v < -0.05 ? 'down' : ''}">${v > 0.05 ? '▲' : v < -0.05 ? '▼' : '■'} ${v > 0 ? '+' : ''}${v.toFixed(1)}%</span>`;
+const pp = v => `<span class="chg ${v > 0.05 ? 'up' : v < -0.05 ? 'down' : ''}" style="color:var(--text)">${v > 0 ? '+' : ''}${v.toFixed(1)} pts</span>`;
+const changeNote = () => R.prevAvailable ? 'Change compares the same months a year earlier.' : 'Change needs the same months a year earlier, which are outside the data for this range.';
+const tile = (k, v, d) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+const groupRate = (A, g) => pc(A.groups.get(g) || 0, A.outTotal);
 
-function renderTiles() {
-  const outTot = [...R.overall.values()].reduce((a, b) => a + b, 0);
-  const byName = name => { const i = DS.outcomes.indexOf(name); return i < 0 ? 0 : (R.overall.get(i) || 0); };
-  const court = ['Awaiting court outcome','Court result unavailable','Suspect charged as part of another case',
-    'Offender sent to prison','Offender fined','Defendant found not guilty','Offender given community sentence']
-    .reduce((a, k) => a + byName(k), 0);
-  const top = sortDesc(R.byCat)[0];
-  const tiles = [
-    ['Recorded crime', fmt(R.total), `avg ${fmt(Math.round(R.total / Math.max(1, R.months.length)))} per month`],
-    ['Anti-social behaviour', fmt(R.asb), state.asb ? 'incidents, included above' : 'incidents, not counted above'],
-    ['Largest crime type', top ? pcs(top[1], R.total) : '–', top ? esc(catName(top[0])) : 'no crimes selected'],
-    ['No suspect identified', pcs(byName('Investigation complete; no suspect identified'), outTot), 'investigation complete'],
-    ['Unable to prosecute', pcs(byName('Unable to prosecute suspect'), outTot), 'suspect identified'],
-    ['Reached court stage', pcs(court, outTot), 'charged, awaiting or court result'],
-  ];
-  $('tiles').innerHTML = tiles.map(([k, v, d]) =>
-    `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('');
-}
-
-function renderTrend() {
-  const svg = $('trend');
-  const W = svg.clientWidth || 800, H = 200, padL = 44, padR = 8, padT = 10, padB = 26;
-  const vals = R.months.map(m => R.monthTot.get(m) || 0);
-  const max = Math.max(1, ...vals);
-  const step = niceStep(max / 4), top = Math.ceil(max / step) * step;
-  const iw = W - padL - padR, ih = H - padT - padB, bw = iw / vals.length;
+// ---------- shared pieces
+function barChart(svg, months, vals, label, inc = new Set(), incNote = () => '') {
+  const W = svg.clientWidth || 800, H = +svg.getAttribute('height') || 220, padL = 52, padR = 8, padT = 10, padB = 26;
+  const max = Math.max(1, ...vals), step = niceStep(max / 4), top = Math.ceil(max / step) * step;
+  const iw = W - padL - padR, ih = H - padT - padB, bw = iw / Math.max(1, vals.length);
   const y = v => padT + ih - ih * v / top;
   let g = '';
-  for (let t = 0; t <= top; t += step) g += `<line class="grid" x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}"/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t)}</text>`;
-  const every = Math.ceil(vals.length / Math.max(1, Math.floor(iw / 64)));
+  for (let t = 0; t <= top + 1e-9; t += step) g += `<line class="grid" x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}"/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end">${fmtAxis(t)}</text>`;
+  const every = Math.ceil(vals.length / Math.max(1, Math.floor(iw / 58)));
   vals.forEach((v, i) => {
-    const x = padL + i * bw, w = Math.max(2, Math.min(42, bw - 4)), cx = x + bw / 2;
-    const h = Math.max(0, y(0) - y(v));
-    const tip = esc(`<b>${mName(R.months[i])}</b><br>${fmt(v)} crimes`);
-    const r = Math.min(4, w / 2, h);
-    const path = h > 0 ? `M${cx - w/2},${y(0)} V${y(v) + r} Q${cx - w/2},${y(v)} ${cx - w/2 + r},${y(v)} H${cx + w/2 - r} Q${cx + w/2},${y(v)} ${cx + w/2},${y(v) + r} V${y(0)} Z` : '';
-    g += `<g data-tip="${tip}"><rect class="hit" x="${x}" y="${padT}" width="${bw}" height="${ih}"/><path class="b" d="${path}"/></g>`;
-    if (i % every === 0) g += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${mName(R.months[i]).replace(' 20', " '")}</text>`;
+    const x = padL + i * bw, w = Math.max(2, Math.min(40, bw - 3)), cx = x + bw / 2, h = Math.max(0, y(0) - y(v));
+    const bad = inc.has(months[i]);
+    g += `<g class="r" data-tip="${esc(`<b>${mName(months[i])}</b><br>${fmt(v)} ${label}${incNote(months[i])}`)}"><rect class="hit" x="${x}" y="${padT}" width="${bw}" height="${ih}"/>` +
+      `<path class="b${bad ? ' inc' : ''}" d="${roundTop(cx - w / 2, y(0), w, h)}"/></g>`;
+    if (i % every === 0) g += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${mShort(months[i])}</text>`;
   });
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = g;
-  const avg = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
-  $('trendNote').textContent = `Selected crime types${state.asb ? ', including ASB' : ''}. Average ${fmt(Math.round(avg))} per month.`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
 }
-function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, x)))); const f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+function roundTop(x, base, w, h) {
+  if (h <= 0) return '';
+  const r = Math.min(4, w / 2, h);
+  return `M${x},${base} V${base - h + r} Q${x},${base - h} ${x + r},${base - h} H${x + w - r} Q${x + w},${base - h} ${x + w},${base - h + r} V${base} Z`;
+}
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1e-9, x)))); const f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+function fmtAxis(v) { return v >= 1e6 ? (v / 1e6).toFixed(v % 1e6 ? 1 : 0) + 'm' : v >= 1e4 ? (v / 1e3).toFixed(0) + 'k' : fmt(v); }
+const indexSeries = (vals, bad = []) => {   // bad: boolean per point -> null (gap), excluded from the average
+  const ok = vals.filter((v, i) => !bad[i]); const avg = sum(ok) / Math.max(1, ok.length);
+  return vals.map((v, i) => bad[i] || !avg ? null : 100 * v / avg);
+};
+const linePath = (vals, px, py) => { let d = '', pen = false;
+  vals.forEach((v, i) => { if (v === null) { pen = false; return; } d += (pen ? 'L' : 'M') + px(i).toFixed(1) + ',' + py(v).toFixed(1) + ' '; pen = true; }); return d; };
 
-function renderCrimeTable() {
-  const rows = sortDesc(R.byCat);
-  if (!rows.length) { $('crimeTable').innerHTML = `<tbody><tr><td class="empty">No crimes match these filters. Choose at least one crime type.</td></tr></tbody>`; return; }
-  const showMonths = R.months.length <= 6;
-  const max = rows[0][1];
-  let h = '<thead><tr><th>Crime type</th>' + (showMonths ? R.months.map(m => `<th>${mName(m)}</th>`).join('') : '') +
-    '<th>Total</th><th>% of total</th><th>Per month</th><th class="barcell"></th></tr></thead><tbody>';
-  for (const [c, n] of rows) {
-    const mm = R.byCatMonth.get(c);
-    const tip = `<b>${esc(catName(c))}</b><br>${fmt(n)} crimes · ${pcs(n, R.total)}` +
-      (R.months.length <= 12 ? '<br>' + R.months.map(m => `${mName(m)}: ${fmt(mm.get(m) || 0)}`).join('<br>') : '');
-    h += `<tr data-tip="${esc(tip)}"><td>${esc(catName(c))}</td>` +
-      (showMonths ? R.months.map(m => `<td>${fmt(mm.get(m) || 0)}</td>`).join('') : '') +
-      `<td><b>${fmt(n)}</b></td><td>${pcs(n, R.total)}</td><td>${fmt(Math.round(n / R.months.length))}</td>` +
-      `<td class="barcell"><div class="bar"><span style="width:${100 * n / max}%"></span></div></td></tr>`;
+function lineIndexChart(svg, months, series) {   // series: [{vals, cls, name}]
+  const W = svg.clientWidth || 800, H = +svg.getAttribute('height') || 200, padL = 40, padR = 70, padT = 10, padB = 26;
+  const all = series.flatMap(s => s.vals).filter(v => v !== null);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const step = niceStep(Math.max(5, (hi - lo) / 4));
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (hi === lo) hi = lo + step;
+  const iw = W - padL - padR, ih = H - padT - padB;
+  const x = i => padL + (months.length > 1 ? iw * i / (months.length - 1) : iw / 2);
+  const y = v => padT + ih - ih * (v - lo) / (hi - lo);
+  let g = '';
+  for (let t = lo; t <= hi + 1e-9; t += step) g += `<line class="grid" x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}"/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
+  const every = Math.ceil(months.length / Math.max(1, Math.floor(iw / 58)));
+  months.forEach((m, i) => { if (i % every === 0) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${mShort(m)}</text>`; });
+  for (const s of series.slice().reverse()) {
+    g += `<path class="ln ${s.cls}" d="${linePath(s.vals, x, y)}"/>`;
+    let li = s.vals.length - 1; while (li > 0 && s.vals[li] === null) li--;
+    if (s.vals[li] !== null) g += `<text class="lab" x="${x(li) + 8}" y="${y(s.vals[li]) + 4}">${esc(s.short || s.name)}</text>`;
   }
-  h += `<tr class="total"><td>Total</td>` + (showMonths ? R.months.map(m => `<td>${fmt(R.monthTot.get(m) || 0)}</td>`).join('') : '') +
-    `<td>${fmt(R.total)}</td><td>100.0%</td><td>${fmt(Math.round(R.total / R.months.length))}</td><td></td></tr></tbody>`;
-  $('crimeTable').innerHTML = h;
+  // hover columns
+  const bw = months.length > 1 ? iw / (months.length - 1) : iw;
+  months.forEach((m, i) => {
+    const tip = `<b>${mName(m)}</b><br>` + series.map(s => `${esc(s.name)}: ${s.vals[i] === null ? 'incomplete month' : s.vals[i].toFixed(0)}${s.raw ? ` (${fmt(s.raw[i])} crimes)` : ''}`).join('<br>');
+    g += `<rect class="hit" x="${x(i) - bw / 2}" y="${padT}" width="${bw}" height="${ih}" data-tip="${esc(tip)}"/>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
 }
 
-function renderOverall() {
-  const rows = sortDesc(R.overall);
-  const tot = rows.reduce((a, r) => a + r[1], 0);
-  if (!rows.length) { $('overallTable').innerHTML = `<tbody><tr><td class="empty">No outcomes for this selection.</td></tr></tbody>`; return; }
-  const max = rows[0][1];
-  $('overallTable').innerHTML = '<thead><tr><th>Outcome</th><th>Crimes</th><th>%</th><th class="barcell"></th></tr></thead><tbody>' +
-    rows.map(([o, n]) => `<tr data-tip="${esc(`<b>${esc(outName(o))}</b><br>${fmt(n)} crimes · ${pcs(n, tot)}`)}"><td>${esc(outName(o))}</td>` +
-      `<td>${fmt(n)}</td><td>${pcs(n, tot)}</td><td class="barcell"><div class="bar"><span style="width:${100 * n / max}%"></span></div></td></tr>`).join('') +
-    `<tr class="total"><td>Total</td><td>${fmt(tot)}</td><td>100.0%</td><td></td></tr></tbody>`;
+function typeTable(el, A, ref, showRef) {
+  const rows = sortDesc(A.byCat);
+  if (!rows.length) { el.innerHTML = `<tbody><tr><td class="empty">No crimes match these filters.</td></tr></tbody>`; return; }
+  const max = rows[0][1], per = Math.max(1, R.months.length);
+  let h = `<thead><tr><th>Crime type</th><th>Crimes</th><th>Per month</th><th>% of total</th>` +
+    (showRef ? `<th>All forces %</th><th>Difference</th>` : '') + `<th>Change</th><th class="barcell"></th></tr></thead><tbody>`;
+  for (const [c, n] of rows) {
+    const share = pc(n, A.total), refShare = showRef ? pc(ref.byCat.get(c) || 0, ref.total) : 0;
+    const curC = A === R.all ? (A.likeCatCur.get(c) || 0) : n;
+    const p = A.prevCat.get(c) || 0, ch = R.prevAvailable && p && (A === R.all || A.change !== null) ? 100 * (curC - p) / p : null;
+    const tip = `<b>${esc(catName(c))}</b><br>${fmt(n)} crimes · ${share.toFixed(1)}% of total` + (showRef ? `<br>All forces: ${refShare.toFixed(1)}%` : '') +
+      (ch !== null ? `<br>Same period a year earlier: ${fmt(p)}${A === R.all ? ' (forces with complete data)' : ''}` : '');
+    h += `<tr data-tip="${esc(tip)}"><td>${esc(catName(c))}</td><td><b>${fmt(n)}</b></td><td>${fmt(n / per)}</td><td>${share.toFixed(1)}%</td>` +
+      (showRef ? `<td>${refShare.toFixed(1)}%</td><td>${pp(share - refShare)}</td>` : '') +
+      `<td>${chg(ch)}</td><td class="barcell"><div class="bar"><span style="width:${100 * n / max}%"></span></div></td></tr>`;
+  }
+  h += `<tr class="total"><td>Total</td><td>${fmt(A.total)}</td><td>${fmt(A.total / per)}</td><td>100.0%</td>` +
+    (showRef ? '<td>100.0%</td><td></td>' : '') + `<td>${chg(A.change)}</td><td></td></tr></tbody>`;
+  el.innerHTML = h;
+}
+
+function groupTable(el, A, ref) {
+  if (!A.outTotal) { el.innerHTML = `<tbody><tr><td class="empty">No outcomes for this selection.</td></tr></tbody>`; return; }
+  const rows = GROUPS.map(g => ({g, n: A.groups.get(g.id) || 0, r: groupRate(A, g.id), ref: ref ? groupRate(ref, g.id) : null}));
+  const maxD = ref ? Math.max(1, ...rows.map(x => Math.abs(x.r - x.ref))) : 0;
+  const max = Math.max(...rows.map(x => x.n));
+  let h = `<thead><tr><th>Outcome group</th><th>Crimes</th><th>%</th>` + (ref ? `<th>All forces %</th><th>Difference</th><th class="barcell">Below ← → Above all forces</th>` : `<th class="barcell"></th>`) + `</tr></thead><tbody>`;
+  for (const x of rows) {
+    const tip = `<b>${esc(x.g.name)}</b><br>${fmt(x.n)} crimes · ${x.r.toFixed(1)}%` + (ref ? `<br>All forces: ${x.ref.toFixed(1)}%` : '');
+    h += `<tr data-tip="${esc(tip)}"><td>${esc(x.g.name)}</td><td>${fmt(x.n)}</td><td>${x.r.toFixed(1)}%</td>`;
+    if (ref) {
+      const d = x.r - x.ref, w = 50 * Math.abs(d) / maxD;
+      h += `<td>${x.ref.toFixed(1)}%</td><td>${pp(d)}</td><td class="barcell"><div style="position:relative;height:10px;background:var(--track);border-radius:4px">` +
+        `<span style="position:absolute;top:-2px;bottom:-2px;left:50%;width:1px;background:var(--muted)"></span>` +
+        `<span style="position:absolute;top:0;bottom:0;${d >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${w}%;background:var(--bar);border-radius:${d >= 0 ? '0 4px 4px 0' : '4px 0 0 4px'}"></span></div></td></tr>`;
+    } else h += `<td class="barcell"><div class="bar"><span style="width:${100 * x.n / max}%"></span></div></td></tr>`;
+  }
+  h += `<tr class="total"><td>Total</td><td>${fmt(A.outTotal)}</td><td>100.0%</td>${ref ? '<td>100.0%</td><td></td><td></td>' : '<td></td>'}</tr></tbody>`;
+  el.innerHTML = h;
+}
+
+function outcomeTable(el, A, ref) {
+  const rows = sortDesc(A.out);
+  if (!rows.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<thead><tr><th>Outcome</th><th>Group</th><th>Crimes</th><th>%</th>${ref ? '<th>All forces %</th>' : ''}</tr></thead><tbody>` +
+    rows.map(([o, n]) => `<tr><td>${esc(outName(o))}</td><td style="text-align:left;color:var(--muted)">${esc(groupName(outGroup[o]))}</td><td>${fmt(n)}</td><td>${pcs(n, A.outTotal)}</td>` +
+      (ref ? `<td>${pcs(ref.out.get(o) || 0, ref.outTotal)}</td>` : '') + `</tr>`).join('') + '</tbody>';
 }
 
 const isDark = () => document.documentElement.dataset.theme === 'dark' ||
   (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
-const steps = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7'];
-function renderMatrix() {
-  if (!R) return;
-  const order = sortDesc(R.overall).map(r => r[0]);
-  const rows = sortDesc(R.byCat).filter(([c]) => R.outcomes.has(c));
-  if (!rows.length) { $('matrix').innerHTML = `<tbody><tr><td class="empty">No outcomes for this selection.</td></tr></tbody>`; return; }
+const STEPS = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7'];
+function matrix(el, A, useGroups, mode) {
+  const cols = useGroups ? GROUPS.map(g => g.id) : sortDesc(A.out).map(r => r[0]);
+  const colName = useGroups ? groupName : outName;
+  const src = useGroups ? A.groupCat : A.outCat;
+  const rows = sortDesc(A.byCat).filter(([c]) => src.has(c));
+  if (!rows.length) { el.innerHTML = `<tbody><tr><td class="empty">No outcomes for this selection.</td></tr></tbody>`; return; }
   const dark = isDark();
-  let m = '<thead><tr><th>Crime type</th><th>Crimes</th>' + order.map(o => `<th class="o">${esc(outName(o))}</th>`).join('') + '</tr></thead><tbody>';
+  let m = '<thead><tr><th>Crime type</th><th>Crimes</th>' + cols.map(o => `<th class="o">${esc(colName(o))}</th>`).join('') + '</tr></thead><tbody>';
   for (const [c] of rows) {
-    const oc = R.outcomes.get(c);
-    const tot = [...oc.values()].reduce((a, b) => a + b, 0);
+    const oc = src.get(c), tot = sum([...oc.values()]);
     m += `<tr><td>${esc(catName(c))}</td><td>${fmt(tot)}</td>`;
-    for (const o of order) {
+    for (const o of cols) {
       const n = oc.get(o) || 0, p = pc(n, tot);
       const s = n ? Math.min(6, Math.floor(Math.sqrt(p / 100) * 7)) : null;
       const ink = s === null ? '' : dark ? (s >= 5 ? '#0b1320' : '') : (s >= 4 ? '#ffffff' : '');
-      const style = s === null ? '' : `background:var(${steps[s]});${ink ? 'color:' + ink : ''}`;
-      const val = n === 0 ? '–' : state.view === 'pct' ? (p < 0.1 ? '<0.1' : p.toFixed(1)) : fmt(n);
-      const tip = `<b>${esc(catName(c))}</b><br>${esc(outName(o))}<br>${fmt(n)} of ${fmt(tot)} · ${pcs(n, tot)}`;
+      const style = s === null ? '' : `background:var(${STEPS[s]});${ink ? 'color:' + ink : ''}`;
+      const val = n === 0 ? '–' : mode === 'pct' ? (p < 0.1 ? '<0.1' : p.toFixed(1)) : fmt(n);
+      const tip = `<b>${esc(catName(c))}</b><br>${esc(colName(o))}<br>${fmt(n)} of ${fmt(tot)} · ${p.toFixed(1)}%`;
       m += `<td class="c${n ? '' : ' zero'}" style="${style}" data-tip="${esc(tip)}">${val}</td>`;
     }
     m += '</tr>';
   }
-  $('matrix').innerHTML = m + '</tbody>';
+  el.innerHTML = m + '</tbody>';
 }
 
-// ------------------------------------------------------------ tooltip
+// ---------- ALL FORCES
+const withDataCount = () => R.forces.filter(A => A.total || A.asb).length;
+function renderNational() {
+  const A = R.all, per = Math.max(1, R.months.length);
+  const top = sortDesc(A.byCat)[0];
+  $('n-tiles').innerHTML = [
+    tile('Recorded crime', fmt(A.total), `avg ${fmt(A.total / per)} per month`),
+    tile('Change on a year earlier', A.change === null ? 'n/a' : chg(A.change), R.prevAvailable ? `${A.likeForces} forces with complete data` : 'year-earlier months not in data'),
+    tile('Anti-social behaviour', fmt(A.asb), state.asb ? 'incidents, included above' : 'incidents, not counted above'),
+    tile('Largest crime type', top ? pcs(top[1], A.total) : '–', top ? esc(catName(top[0])) : 'no crimes selected'),
+    tile('Charged or court outcome', pcs(A.groups.get('court') || 0, A.outTotal), 'of crimes so far'),
+    tile('No suspect identified', pcs(A.groups.get('nosus') || 0, A.outTotal), 'investigation complete'),
+  ].join('');
+  const incBy = new Map();
+  DS.forces.forEach((f, i) => R.forces[i].incomplete.forEach(m => { if (!incBy.has(m)) incBy.set(m, []); incBy.get(m).push(shortName(f.name)); }));
+  barChart($('n-trend'), R.months, R.months.map(m => A.byMonth.get(m) || 0), 'crimes', new Set(),
+    m => incBy.has(m) ? `<br>Incomplete data: ${esc(incBy.get(m).join(', '))}` : '');
+  const nd = DS.forces.filter((f, i) => !R.forces[i].total && !(state.cats.size === 0)).map(f => shortName(f.name));
+  const affected = DS.forces.map((f, i) => [f, R.forces[i].incomplete, R.forces[i].total]).filter(x => x[1].length && x[2]);
+  $('n-warn').hidden = !affected.length && !R.prevAvailable;
+  $('n-warn').innerHTML = (nd.length ? `<b>No data in this range:</b> ${esc(nd.join(', '))}. ` : '') + (affected.length ? `<b>Incomplete data in this range:</b> ` + affected.map(([f, ms]) => `${esc(shortName(f.name))} (${esc(fmtMonths(ms))})`).join('; ') + '. Totals include whatever these forces published. ' : '') +
+    (R.prevAvailable ? `Change figures compare only the ${A.likeForces} forces with complete data in both periods.` : '');
+  $('n-trendNote').textContent = `Selected crime types${state.asb ? ', including ASB' : ''}, ${withDataCount()} forces with data. Hover a month to see any forces with incomplete data.`;
+  $('n-typeNote').textContent = changeNote();
+  typeTable($('n-types'), A, null, false);
+  groupTable($('n-groups'), A, null);
+  outcomeTable($('n-outcomes'), A, null);
+  matrix($('n-matrix'), A, true, 'pct');
+}
+
+// ---------- COMPARE
+function metricValue(A, metric) {
+  if (metric === 'volume') return A.total;
+  if (metric === 'perMonth') return A.total / Math.max(1, R.months.length);
+  if (metric === 'change') return A.change;
+  return A.outTotal ? groupRate(A, metric.slice(2)) : null;
+}
+function metricFmt(v, metric) {
+  if (v === null || !isFinite(v)) return 'n/a';
+  if (metric === 'volume' || metric === 'perMonth') return fmt(v);
+  if (metric === 'change') return (v > 0 ? '+' : '') + v.toFixed(1) + '%';
+  return v.toFixed(1) + '%';
+}
+function renderCompare() {
+  const metric = state.metric;
+  const label = $('metric').selectedOptions[0].textContent;
+  const hiIdx = forceById.get(state.force);
+  let rows = DS.forces.map((f, i) => ({i, name: f.name, v: metricValue(R.forces[i], metric), A: R.forces[i]}))
+    .filter(r => r.A.total > 0);
+  const valid = rows.filter(r => r.v !== null && isFinite(r.v));
+  const missing = rows.length - valid.length;
+  valid.sort((a, b) => b.v - a.v);
+  const refV = metric === 'volume' || metric === 'perMonth' ? sum(valid.map(r => r.v)) / Math.max(1, valid.length) : metricValue(R.all, metric);
+  const refLabel = metric === 'volume' || metric === 'perMonth' ? 'Average force' : 'All forces';
+  $('c-title').textContent = label;
+  const extra = metric === 'change' ? changeNote() : metric.startsWith('g:') ? 'Share of each force\'s crimes in this outcome group, for the selected crime types.' : 'Raw volumes reflect force size; for fair comparison use the outcome measures or change.';
+  $('c-note').textContent = `${valid.length} forces ranked. ${extra}`;
+  const noData = DS.forces.filter((f, i) => !R.forces[i].total).map(f => shortName(f.name));
+  const incF = DS.forces.map((f, i) => [f, R.forces[i]]).filter(([f, A]) => A.total && (A.incomplete.length || (metric === 'change' && A.incompletePrev.length)));
+  $('c-warn').hidden = !incF.length && !noData.length;
+  $('c-warn').innerHTML = (noData.length ? `<b>No data in this range:</b> ${esc(noData.join(', '))}. ` : '') + (!incF.length ? '' : `<b>Incomplete data:</b> ` + incF.map(([f, A]) => `${esc(shortName(f.name))} (${esc(fmtMonths(A.incomplete.length ? A.incomplete : A.incompletePrev))}${A.incomplete.length ? '' : ', year earlier'})`).join('; ') +
+    (metric === 'change' ? '. These forces are left out of the change ranking.' : metric.startsWith('g:') ? '. Their outcome rates cover only the months they published.' : '. Their volumes are understated.'));
+  $('c-legend').innerHTML = (metric === 'change'
+    ? `<span class="key"><i class="sq" style="background:var(--up)"></i>Increase</span><span class="key"><i class="sq" style="background:var(--down)"></i>Decrease</span>`
+    : `<span class="key"><i class="sq" style="background:var(--bar)"></i>Force</span><span class="key"><i class="sq" style="background:var(--bar-hi)"></i>${esc(DS.forces[hiIdx].name)}</span>`) +
+    (refV !== null ? `<span class="key"><i style="background:var(--text);height:2px"></i>${refLabel}: ${metricFmt(refV, metric)}</span>` : '');
+  const svg = $('c-chart');
+  if (!valid.length) { svg.setAttribute('height', 60); svg.innerHTML = `<text x="10" y="30">No values for this selection.</text>`; renderMultiples(); return; }
+  const W = svg.clientWidth || 900, rowH = 22, padT = 6, padB = 22;
+  const nameW = Math.min(230, Math.max(120, W * 0.32)), valW = 64;
+  const H = padT + valid.length * rowH + padB;
+  const minV = Math.min(0, ...valid.map(r => r.v)), maxV = Math.max(0, ...valid.map(r => r.v), refV || 0);
+  const x0 = nameW + 8, x1 = W - valW;
+  const sx = v => x0 + (x1 - x0) * (v - minV) / ((maxV - minV) || 1);
+  let g = '';
+  const step = niceStep((maxV - minV) / 6);
+  for (let t = Math.ceil(minV / step) * step; t <= maxV + 1e-9; t += step)
+    g += `<line class="grid" x1="${sx(t)}" x2="${sx(t)}" y1="${padT}" y2="${H - padB}"/><text x="${sx(t)}" y="${H - 6}" text-anchor="middle">${metric === 'change' || metric.startsWith('g:') ? t.toFixed(0) + '%' : fmtAxis(t)}</text>`;
+  if (refV !== null && isFinite(refV)) g += `<line class="refline" x1="${sx(refV)}" x2="${sx(refV)}" y1="${padT - 2}" y2="${H - padB}"/>`;
+  valid.forEach((r, k) => {
+    const y = padT + k * rowH, hi = r.i === hiIdx;
+    const a = sx(Math.min(0, r.v)), b = sx(Math.max(0, r.v)), w = Math.max(1, b - a);
+    const cls = metric === 'change' ? (r.v >= 0 ? 'up' : 'down') : hi ? 'hi' : '';
+    const tip = `<b>${esc(r.name)}</b><br>${esc(label)}: ${metricFmt(r.v, metric)}<br>Rank ${k + 1} of ${valid.length}` +
+      (metric !== 'volume' ? `<br>${fmt(r.A.total)} crimes` : '');
+    const rr = Math.min(4, w / 2, (rowH - 8) / 2);
+    const bar = r.v >= 0
+      ? `M${a},${y + 4} H${b - rr} Q${b},${y + 4} ${b},${y + 4 + rr} V${y + rowH - 4 - rr} Q${b},${y + rowH - 4} ${b - rr},${y + rowH - 4} H${a} Z`
+      : `M${b},${y + 4} H${a + rr} Q${a},${y + 4} ${a},${y + 4 + rr} V${y + rowH - 4 - rr} Q${a},${y + rowH - 4} ${a + rr},${y + rowH - 4} H${b} Z`;
+    g += `<g class="r" data-tip="${esc(tip)}" data-force="${esc(DS.forces[r.i].id)}" style="cursor:pointer"><rect class="hit" x="0" y="${y}" width="${W}" height="${rowH}"/>` +
+      `<text class="lab${hi ? ' hi' : ''}" x="${nameW}" y="${y + 15}" text-anchor="end">${esc(shortName(r.name))}${r.A.incomplete.length ? ' *' : ''}</text>` +
+      `<path class="b ${cls}" d="${bar}"${hi && metric === 'change' ? ' stroke="var(--text)" stroke-width="1.5"' : ''}/>` +
+      `<text class="lab${hi ? ' hi' : ''}" x="${(r.v >= 0 ? b : a) + (r.v >= 0 ? 6 : -6)}" y="${y + 15}" text-anchor="${r.v >= 0 ? 'start' : 'end'}">${metricFmt(r.v, metric)}</text></g>`;
+  });
+  if (minV < 0) g += `<line class="axis" x1="${sx(0)}" x2="${sx(0)}" y1="${padT}" y2="${H - padB}"/>`;
+  svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
+  svg.onclick = e => { const gEl = e.target.closest('[data-force]'); if (gEl) openForce(gEl.dataset.force); };
+  renderMultiples();
+}
+function shortName(n) { return n.replace(/ (Constabulary|Police Service|Police)$/,'').replace(/^Police Service of /, ''); }
+function openForce(id) { state.force = id; $('force').value = id; store.set('pce.force', id); setView('force', true); scrollTo({top: 0}); }
+
+function renderMultiples() {
+  const allVals = R.months.map(m => R.all.byMonth.get(m) || 0), allIdx = indexSeries(allVals);  // all forces: shape only
+  const hiIdx = forceById.get(state.force);
+  const items = DS.forces.map((f, i) => ({i, f, A: R.forces[i]})).filter(x => x.A.total > 0)
+    .sort((a, b) => (b.A.change ?? -1e9) - (a.A.change ?? -1e9));
+  const W = 160, H = 46;
+  let lo = Infinity, hi = -Infinity;
+  const series = items.map(x => { const v = indexSeries(R.months.map(m => x.A.byMonth.get(m) || 0), R.months.map(m => INCOMPLETE[x.i].has(m)));
+    const ok = v.filter(y => y !== null); if (ok.length) { lo = Math.min(lo, ...ok); hi = Math.max(hi, ...ok); } return v; });
+  lo = Math.min(lo, ...allIdx); hi = Math.max(hi, ...allIdx);
+  lo = Math.max(lo, 0); const span = (hi - lo) || 1;
+  const px = i => R.months.length > 1 ? 2 + (W - 4) * i / (R.months.length - 1) : W / 2;
+  const py = v => 3 + (H - 6) * (1 - (Math.min(hi, Math.max(lo, v)) - lo) / span);
+  const path = v => linePath(v, px, py);
+  const refPath = path(allIdx);
+  $('c-multiples').innerHTML = items.map((x, k) => `<div class="mini${x.i === hiIdx ? ' hi' : ''}" data-force="${esc(x.f.id)}" role="button" tabindex="0"
+      data-tip="${esc(`<b>${esc(x.f.name)}</b><br>${fmt(x.A.total)} crimes<br>Change on a year earlier: ${x.A.change === null ? 'n/a' : (x.A.change > 0 ? '+' : '') + x.A.change.toFixed(1) + '%'}${x.A.incomplete.length ? '<br>Incomplete: ' + esc(fmtMonths(x.A.incomplete)) : ''}`)}">
+      <div class="t">${esc(shortName(x.f.name))}${x.A.incomplete.length ? ' *' : ''}</div><div class="c">${chg(x.A.change)}</div>
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="ln ref" d="${refPath}"/><path class="ln" d="${path(series[k])}"/></svg></div>`).join('');
+  $('c-multiples').onclick = e => { const el = e.target.closest('[data-force]'); if (el) openForce(el.dataset.force); };
+  $('c-multiples').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const el = e.target.closest('[data-force]'); if (el) { e.preventDefault(); openForce(el.dataset.force); } } };
+}
+
+// ---------- FORCE REPORT
+function renderForce() {
+  const fi = forceById.get(state.force), A = R.forces[fi], all = R.all, per = Math.max(1, R.months.length);
+  const name = DS.forces[fi].name;
+  const ranked = R.forces.map((x, i) => [i, x.total]).sort((a, b) => b[1] - a[1]);
+  const rank = ranked.findIndex(r => r[0] === fi) + 1;
+  const cmp = g => { const d = groupRate(A, g) - groupRate(all, g); return `${d > 0 ? '+' : ''}${d.toFixed(1)} pts vs all forces`; };
+  const changeRank = R.prevAvailable ? R.forces.map((x, i) => [i, x.change]).filter(r => r[1] !== null).sort((a, b) => a[1] - b[1]) : [];
+  $('f-tiles').innerHTML = [
+    tile('Recorded crime', fmt(A.total), `avg ${fmt(A.total / per)} per month · ${ordinal(rank)} largest of ${withDataCount()}`),
+    tile('Change on a year earlier', A.change === null ? 'n/a' : chg(A.change),
+      A.change === null ? 'year-earlier months not in data' : `all forces ${(all.change > 0 ? '+' : '') + all.change.toFixed(1)}%`),
+    tile('Anti-social behaviour', fmt(A.asb), state.asb ? 'incidents, included above' : 'incidents, not counted above'),
+    tile('Charged or court outcome', pcs(A.groups.get('court') || 0, A.outTotal), cmp('court')),
+    tile('No suspect identified', pcs(A.groups.get('nosus') || 0, A.outTotal), cmp('nosus')),
+    tile('Unable to prosecute', pcs(A.groups.get('unable') || 0, A.outTotal), cmp('unable')),
+  ].join('');
+  const vals = R.months.map(m => A.byMonth.get(m) || 0);
+  const incSet = new Set(A.incomplete);
+  $('f-warn').hidden = !A.incomplete.length && !A.incompletePrev.length;
+  $('f-warn').innerHTML = `<b>Incomplete data for ${esc(name)}:</b> ` +
+    (A.incomplete.length ? `${esc(fmtMonths(A.incomplete))} ${A.incomplete.length > 1 ? 'are' : 'is'} missing or partial in the source data, so totals are understated. ` : '') +
+    (A.incompletePrev.length ? `The same period a year earlier has gaps (${esc(fmtMonths(A.incompletePrev))}), so change figures are not shown.` : (A.incomplete.length ? 'Change figures are not shown.' : ''));
+  barChart($('f-trend'), R.months, vals, 'crimes', incSet, m => incSet.has(m) ? '<br>Incomplete month in the source data' : '');
+  $('f-trendNote').textContent = `Selected crime types${state.asb ? ', including ASB' : ''}. Average ${fmt(sum(vals) / per)} per month.`;
+  $('f-key').textContent = shortName(name);
+  if (R.months.length > 1) {
+    const allVals = R.months.map(m => all.byMonth.get(m) || 0);
+    lineIndexChart($('f-index'), R.months, [
+      {vals: indexSeries(vals, R.months.map(m => incSet.has(m))), raw: vals, cls: '', name, short: shortName(name)},
+      {vals: indexSeries(allVals), raw: allVals, cls: 'ref', name: 'All forces'}]);
+  } else { $('f-index').innerHTML = `<text x="10" y="30">Choose two or more months to compare trends.</text>`; }
+  $('f-typeNote').textContent = 'Share of this force\'s recorded crime by type, against the share across all forces. ' + changeNote();
+  typeTable($('f-types'), A, all, true);
+  groupTable($('f-groups'), A, all);
+  outcomeTable($('f-outcomes'), A, all);
+  matrix($('f-matrix'), A, false, state.matrix);
+}
+function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+
+// ------------------------------------------------------------ tooltip + resize
 const tip = $('tip');
 document.addEventListener('pointermove', e => {
   const t = e.target.closest && e.target.closest('[data-tip]');
@@ -499,9 +843,9 @@ document.addEventListener('pointermove', e => {
   tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.style.opacity = 1;
 });
 document.addEventListener('pointerleave', () => tip.style.opacity = 0);
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => R && renderTrend(), 120); });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderMatrix);
-new MutationObserver(renderMatrix).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 150); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+new MutationObserver(render).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
 
 init();
 })();

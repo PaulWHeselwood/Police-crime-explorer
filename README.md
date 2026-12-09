@@ -45,10 +45,16 @@ into `docs/` (as `index.html` inside the page shell, see below) after updating t
 
 ### Keeping the data up to date
 
-1. **Monthly (API):** `python3 update_dataset.py --data web/data.json --keep 36` adds any newly
+1. **Automatic (GitHub Action):** `.github/workflows/update-data.yml` runs every Monday (and on
+   demand from the Actions tab → *Update crime data* → *Run workflow*). When data.police.uk has
+   published a new month it runs the update below, rebuilds the two 12-month reports in
+   `reports/`, and commits the result, so the GitHub Pages site picks it up. Weeks with nothing
+   new end without a commit. The Norfolk Q1 report is a fixed period and isn't rebuilt.
+   The bulk-archive refresh (step 3) is still manual.
+2. **Monthly (API), by hand:** `python3 update_dataset.py --data web/data.json --keep 36` adds any newly
    published months for every force (about 4,900 neighbourhood requests per month) and keeps a
    36-month window.
-2. **Now and then (bulk archive):** download the latest archive from
+3. **Now and then (bulk archive):** download the latest archive from
    <https://data.police.uk/data/archive/> and run
    `python3 build_from_archive.py archive.zip --out web/data.json`. This refreshes outcomes for
    older months, which keep changing as cases progress, and attributes every crime to the force

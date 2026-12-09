@@ -1,0 +1,59 @@
+name: Update crime data
+
+# data.police.uk publishes a new month once a month, on no fixed date
+# (usually mid-to-late month). Checking every Monday picks each release up
+# within a week; runs with nothing new end without committing anything.
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays 06:17 UTC
+  workflow_dispatch: {}     # "Run workflow" button on the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch any newly published months
+        id: fetch
+        run: |
+          latest() { python -c "import json;print(json.load(open('docs/data.json'))['months'][-1])"; }
+          before=$(latest)
+          python update_dataset.py --data docs/data.json --keep 36 --workers 8
+          cp docs/data.json web/data.json
+          after=$(latest)
+          echo "Latest month: $before -> $after"
+          if [ "$before" = "$after" ]; then
+            git checkout -- docs/data.json web/data.json   # drop the re-save (only the date stamp differs)
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "latest=$after" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Rebuild the static reports (latest 12 months)
+        if: steps.fetch.outputs.changed == 'true'
+        run: |
+          python police_query.py report --view national --data docs/data.json --out reports/all_forces_12m.html
+          python police_query.py report --view compare  --data docs/data.json --out reports/compare_12m.html
+
+      - name: Commit and push
+        if: steps.fetch.outputs.changed == 'true'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data.json web/data.json reports/
+          git commit -m "Update crime data to ${{ steps.fetch.outputs.latest }}"
+          git push

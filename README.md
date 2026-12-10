@@ -37,7 +37,8 @@ Exports always use the light theme. The libraries (jsPDF, docx, SheetJS) load fr
 the first time you export, so you need an internet connection.
 
 `report` writes one self-contained HTML file with the data embedded. It opens from disk and
-can be emailed or shared, and its filters still work. Examples are in `reports/`.
+can be emailed or shared, and its filters still work. Examples are in `docs/reports/`, which
+GitHub Pages serves at <https://paulwheselwood.github.io/Police-crime-explorer/reports/>.
 
 `docs/` is a copy of the explorer for GitHub Pages: go to **Settings → Pages**, choose
 **Deploy from a branch**, then `main` / `docs`. Copy `web/explorer.html` and `web/data.json`
@@ -48,7 +49,7 @@ into `docs/` (as `index.html` inside the page shell, see below) after updating t
 1. **Automatic (GitHub Action):** `.github/workflows/update-data.yml` runs every Monday (and on
    demand from the Actions tab → *Update crime data* → *Run workflow*). When data.police.uk has
    published a new month it runs the update below, rebuilds the two 12-month reports in
-   `reports/`, and commits the result, so the GitHub Pages site picks it up. Weeks with nothing
+   `docs/reports/`, and commits the result, so the GitHub Pages site picks it up. Weeks with nothing
    new end without a commit. The Norfolk Q1 report is a fixed period and isn't rebuilt.
    The bulk-archive refresh (step 3) is still manual.
 2. **Monthly (API), by hand:** `python3 update_dataset.py --data web/data.json --keep 36` adds any newly

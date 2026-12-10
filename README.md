@@ -52,6 +52,14 @@ City of London and Northern Ireland have none. Run it again when the Home Office
 python3 build_msf.py --out docs && cp docs/msf.json web/
 ```
 
+### HMICFRS performance levels
+
+The force report links to HMICFRS's
+[latest police performance levels](https://hmicfrs.justiceinspectorates.gov.uk/about-us/what-we-do/policing-performance-system/latest-police-performance-levels/)
+page and to its reports on that force. The levels themselves (One to Four) are not held in the
+tool yet, because the HMICFRS website blocks automated downloads. The page is ready to show each
+force's level once the published table is added as data.
+
 ```bash
 python3 police_query.py serve                                   # open the explorer locally
 python3 police_query.py report --force norfolk --from 2026-01 --to 2026-03 --out norfolk.html

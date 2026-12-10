@@ -135,6 +135,10 @@ svg.map path.area[data-force]{cursor:pointer}
 svg.map path.area[data-tip]:hover{stroke:var(--text)}
 svg.map .frame{fill:var(--surface);stroke:var(--muted)}
 svg.map .src{fill:none;stroke:var(--muted)}
+#f-hmiTable td:last-child,#f-hmiTable th:last-child{text-align:left;white-space:normal;overflow-wrap:anywhere}
+#f-hmiTable a{color:var(--accent)}
+@media (max-width:600px){#f-hmiTable thead{display:none}#f-hmiTable tr,#f-hmiTable td{display:block;text-align:left}#f-hmiTable td:first-child{color:var(--muted);font-size:12px;padding-bottom:0;border-bottom:0}}
+.lvl{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:650;background:var(--chip-on);border:1px solid var(--chip-on-line)}
 svg.map path.area.out{fill:var(--track)}
 svg.map path.area.nd,svg.map rect.nd{fill:var(--surface);stroke:var(--muted);stroke-dasharray:2 2}
 .multiples{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -312,6 +316,11 @@ body[data-view="compare"] .only-compare{display:flex}
   <div class="view" id="v-force" hidden>
     <div class="warn" id="f-warn" hidden></div>
     <div class="tiles" id="f-tiles"></div>
+    <section class="card" id="f-hmiCard">
+      <h2>HMICFRS performance level</h2>
+      <p class="note" id="f-hmiNote"></p>
+      <div class="scroll"><table id="f-hmiTable"></table></div>
+    </section>
     <section class="card">
       <h2>Recorded crime per month</h2>
       <p class="note" id="f-trendNote"></p>
@@ -403,7 +412,7 @@ function groupOf(o) {
 let DS = null, ALL_MONTHS = [];
 let catIds = [], asbIdx = -1, outGroup = [], forceById = new Map();
 const state = {view: 'national', force: null, from: null, to: null, cats: null, asb: false, matrix: 'pct', metric: 'volume', units: 'n', group: ''};
-let POP = null, MAP = null, MSF = null;   // optional: ONS population (population.json) and force area shapes (forces_map.json)
+let POP = null, MAP = null, MSF = null, HMI = null;   // optional: ONS population (population.json) and force area shapes (forces_map.json)
 
 async function loadData() {
   const emb = document.getElementById('embedded-data');
@@ -1198,6 +1207,7 @@ function renderForce() {
   outcomeTable($('f-outcomes'), A, all);
   matrix($('f-matrix'), A, false, state.matrix);
   renderForceMsf(fi);
+  renderHmi(fi);
 }
 // Simple ranked horizontal bars (largest first), one force picked out, optional reference line.
 function rankBars(svg, rows, hiIdx, fmtV, refV, tipExtra = () => '', unit = '') {
@@ -1267,6 +1277,29 @@ function renderForceMsf(fi) {
   h += `<tr class="total"><td>All forces</td><td></td><td>${rate ? fmtRate(rateAll(F => F.total)) : fmt(R.all.total)}</td><td>${chg(R.all.change)}</td>` +
     ['court', 'nosus', 'unable'].map(g => `<td>${R.all.outTotal ? groupRate(R.all, g).toFixed(1) + '%' : 'n/a'}</td>`).join('') + '</tr></tbody>';
   $('f-msfTable').innerHTML = h;
+}
+
+// Force report: HMICFRS Policing Performance System level, with links to the official page and reports.
+// HMI, when set, holds {url, updated, levels: {forceId: {level, date?, url?}}}. HMICFRS's site blocks
+// automated access, so levels are not loaded yet; the section links to HMICFRS for the current level.
+const HMI_LEVELS_URL = 'https://hmicfrs.justiceinspectorates.gov.uk/about-us/what-we-do/policing-performance-system/latest-police-performance-levels/';
+function renderHmi(fi) {
+  const f = DS.forces[fi], covered = f.id !== 'northern-ireland' && f.id !== 'btp';
+  const rec = HMI && HMI.levels && HMI.levels[f.id];
+  const link = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
+  const search = `https://hmicfrs.justiceinspectorates.gov.uk/?s=${encodeURIComponent(f.name)}`;
+  $('f-hmiNote').textContent = !covered
+    ? `HMICFRS's Policing Performance System places each of the 43 police forces in England and Wales at a performance level, from One (the default) to Four (special measures). ${f.name} is not one of the 43 forces.`
+    : `HMICFRS's Policing Performance System places each of the 43 police forces in England and Wales at a performance level, from One (the default) to Four (special measures).` +
+      (rec ? '' : ' The level is not held in this tool; follow the link for the current level.');
+  const rows = [];
+  if (covered) rows.push(['Performance level', rec ? `<span class="lvl">Level ${esc(rec.level)}</span>${rec.date ? ` <span style="color:var(--muted)">since ${esc(rec.date)}</span>` : ''}` : 'Not held here: see the levels page below']);
+  if (covered && HMI && HMI.updated) rows.push(['Levels as published', esc(HMI.updated)]);
+  rows.push(['Latest police performance levels', link((HMI && HMI.url) || HMI_LEVELS_URL, 'Open the HMICFRS levels page')]);
+  if (rec && rec.url) rows.push([`${shortName(f.name)} on HMICFRS`, link(rec.url, `${shortName(f.name)} on the HMICFRS website`)]);
+  rows.push([`HMICFRS reports on ${shortName(f.name)}`, link(search, `Search HMICFRS for ${f.name}`)]);
+  $('f-hmiTable').innerHTML = `<thead><tr><th>Item</th><th>Detail</th></tr></thead><tbody>` +
+    rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('') + '</tbody>';
 }
 
 function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }

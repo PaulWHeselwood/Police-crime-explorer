@@ -341,6 +341,18 @@ body[data-view="compare"] .only-compare{display:flex}
       <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Detailed outcome categories</summary>
         <div class="scroll"><table id="f-outcomes"></table></div></details>
     </section>
+    <section class="card" id="f-msfCard">
+      <h2 id="f-msfTitle">Compared with most similar forces</h2>
+      <p class="note" id="f-msfNote"></p>
+      <div id="f-msfBody">
+        <div class="legend" id="f-msfLegend" style="margin:0 0 8px"></div>
+        <svg class="chart" id="f-msfChart" role="img" aria-label="This force and its most similar forces ranked on recorded crime"></svg>
+        <h3 style="font-size:15px;margin:18px 0 2px">Outcome profile against the most similar forces</h3>
+        <p class="note">Share of crimes in each outcome group: this force against its 7 most similar forces combined.</p>
+        <svg class="chart" id="f-msfOut" role="img" aria-label="Outcome groups: this force and its most similar forces combined"></svg>
+        <div class="scroll" style="margin-top:12px"><table id="f-msfTable"></table></div>
+      </div>
+    </section>
     <section class="card">
       <div class="head">
         <div><h2>Outcomes by crime type</h2>
@@ -1011,10 +1023,11 @@ function groupTable_(grp, valid, metric, label) {
     }).join('') + '</tbody>';
 }
 // Most similar group: the chosen force first, then its 7 most similar forces (Home Office MSF).
-function msfGroup() {
-  if (!MSF || !state.group || !MSF.groups[state.group]) return null;
-  return [[state.group, null], ...MSF.groups[state.group]];
+function msfOf(id) {
+  if (!MSF || !id || !MSF.groups[id]) return null;
+  return [[id, null], ...MSF.groups[id]];
 }
+const msfGroup = () => msfOf(state.group);
 // Combined value for a set of forces (shares and rates pool the group; numbers use the average force).
 function groupValue(idxs, metric) {
   const per = Math.max(1, R.months.length), F = idxs.map(i => [i, R.forces[i]]).filter(([i, A]) => A.total > 0);
@@ -1184,7 +1197,78 @@ function renderForce() {
   }
   outcomeTable($('f-outcomes'), A, all);
   matrix($('f-matrix'), A, false, state.matrix);
+  renderForceMsf(fi);
 }
+// Simple ranked horizontal bars (largest first), one force picked out, optional reference line.
+function rankBars(svg, rows, hiIdx, fmtV, refV, tipExtra = () => '', unit = '') {
+  const W = svg.clientWidth || 800, rowH = 22, padT = 6, padB = 22, nameW = Math.min(200, Math.max(110, W * 0.28)), valW = 64;
+  const H = padT + rows.length * rowH + padB, minV = Math.min(0, ...rows.map(r => r.v)), maxV = Math.max(0, ...rows.map(r => r.v), refV || 0);
+  const x0 = nameW + 8, x1 = W - valW, sx = v => x0 + (x1 - x0) * (v - minV) / ((maxV - minV) || 1);
+  const step = niceStep((maxV - minV) / 5);
+  let g = '';
+  for (let t = Math.ceil(minV / step) * step; t <= maxV + 1e-9; t += step)
+    g += `<line class="grid" x1="${sx(t)}" x2="${sx(t)}" y1="${padT}" y2="${H - padB}"/><text x="${sx(t)}" y="${H - 6}" text-anchor="middle">${fmtAxis(t)}</text>`;
+  if (refV !== null && isFinite(refV)) g += `<line class="refline" x1="${sx(refV)}" x2="${sx(refV)}" y1="${padT - 2}" y2="${H - padB}"/>`;
+  rows.forEach((r, k) => {
+    const y = padT + k * rowH, hi = r.i === hiIdx, a = sx(Math.min(0, r.v)), b = sx(Math.max(0, r.v)), w = Math.max(1, b - a), rr = Math.min(4, w / 2, (rowH - 8) / 2);
+    const bar = `M${a},${y + 4} H${b - rr} Q${b},${y + 4} ${b},${y + 4 + rr} V${y + rowH - 4 - rr} Q${b},${y + rowH - 4} ${b - rr},${y + rowH - 4} H${a} Z`;
+    const tip = `<b>${esc(DS.forces[r.i].name)}</b><br>${fmtV(r.v)}${unit}<br>Rank ${k + 1} of ${rows.length}${tipExtra(r)}`;
+    g += `<g class="r" data-tip="${esc(tip)}" data-force="${esc(DS.forces[r.i].id)}" style="cursor:pointer"><rect class="hit" x="0" y="${y}" width="${W}" height="${rowH}"/>` +
+      `<text class="lab${hi ? ' hi' : ''}" x="${nameW}" y="${y + 15}" text-anchor="end">${esc(shortName(DS.forces[r.i].name))}${r.A.incomplete.length ? ' *' : ''}</text>` +
+      `<path class="b${hi ? ' hi' : ''}" d="${bar}"/><text class="lab${hi ? ' hi' : ''}" x="${b + 6}" y="${y + 15}">${fmtV(r.v)}</text></g>`;
+  });
+  svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
+  svg.onclick = e => { const el = e.target.closest('[data-force]'); if (el && el.dataset.force !== state.force) openForce(el.dataset.force); };
+}
+
+// Force report: the force against its Home Office most similar forces.
+function renderForceMsf(fi) {
+  const card = $('f-msfCard'); card.hidden = !MSF; if (!MSF) return;
+  const id = DS.forces[fi].id, name = shortName(DS.forces[fi].name), grp = msfOf(id), rate = RATE();
+  $('f-msfTitle').textContent = `Compared with most similar forces`;
+  if (!grp) {
+    $('f-msfBody').hidden = true;
+    ['f-msfChart', 'f-msfOut', 'f-msfTable', 'f-msfLegend'].forEach(x => $(x).innerHTML = '');
+    $('f-msfNote').textContent = `The Home Office does not publish a most similar group for ${DS.forces[fi].name}. Groups cover the force areas of England and Wales, except the City of London.`;
+    return;
+  }
+  $('f-msfBody').hidden = false;
+  const peers = grp.slice(1), peerIdx = peers.map(([p]) => forceById.get(p)).filter(i => i !== undefined && R.forces[i].total > 0);
+  const missing = peers.filter(([p]) => forceById.get(p) === undefined || !R.forces[forceById.get(p)].total).map(([p]) => (MAP && MAP.names[p]) || p);
+  const crimeV = A => rate ? rateFor(A, F => F.total) : A.total;
+  const fmtC = v => rate ? fmtRate(v) : fmt(v);
+  const peerV = rate ? groupValue(peerIdx, 'volume') : sum(peerIdx.map(i => R.forces[i].total)) / Math.max(1, peerIdx.length);
+  $('f-msfNote').textContent = `${name}'s Home Office most similar group: the 7 force areas most like it on demographic, socio-economic and environmental indicators (published ${mName(MSF.published.slice(0, 7))}). ` +
+    (rate ? 'Recorded crime per 1,000 people. ' : 'Recorded crime as numbers, which reflect force size; switch to Per 1,000 people for a fair comparison. ') +
+    (missing.length ? `${andList(missing)} ${missing.length > 1 ? 'have' : 'has'} no data for this period. ` : '') + 'Select a force to open its report.';
+  const rows = [fi, ...peerIdx].filter(i => R.forces[i].total > 0).map(i => ({i, A: R.forces[i], v: crimeV(R.forces[i])})).filter(r => r.v !== null).sort((a, b) => b.v - a.v);
+  $('f-msfLegend').innerHTML = `<span class="key" style="color:var(--text)">${rate ? 'Recorded crime per 1,000 people' : 'Recorded crime'}</span><span class="key"><i class="sq" style="background:var(--bar-hi)"></i>${esc(name)}</span><span class="key"><i class="sq" style="background:var(--bar)"></i>Most similar force</span>` +
+    (peerV !== null ? `<span class="key"><i style="background:var(--text);height:2px"></i>${rate ? '7 most similar combined' : 'Average of the 7 most similar'}: ${fmtC(peerV)}</span>` : '');
+  const sim = new Map(peers);
+  if (rows.length) rankBars($('f-msfChart'), rows, fi, fmtC, peerV,
+    r => (sim.has(DS.forces[r.i].id) ? `<br>Similarity to ${esc(name)}: ${Math.round(sim.get(DS.forces[r.i].id) * 100)}%` : '') + (rate && r.A.pop ? `<br>${fmt(r.A.total)} crimes · population ${fmtPop(r.A.pop)}` : ''), rate ? ' per 1,000 people' : ' crimes');
+  else emptyChart($('f-msfChart'), 'No crimes match these filters.');
+  const A = R.forces[fi];
+  if (A.outTotal && !A.noOutcomes) pairedBars($('f-msfOut'), GROUPS.map(g => ({name: g.name, a: groupRate(A, g.id), b: groupValue(peerIdx, 'g:' + g.id) ?? 0})), name, '7 most similar forces');
+  else emptyChart($('f-msfOut'), A.noOutcomes ? 'This force publishes no outcome data.' : 'No outcomes for this selection.');
+  // Table: each force, then the group combined and all forces.
+  const gr = (X, g) => X.outTotal && !X.noOutcomes ? groupRate(X, g).toFixed(1) + '%' : 'n/a';
+  const crimeHead = rate ? 'Recorded crime per 1,000 people' : 'Recorded crime';
+  let h = `<thead><tr><th>Force</th><th>Similarity (%)</th><th>${crimeHead}</th><th>Change on a year earlier (%)</th><th>Charged or court outcome (%)</th><th>No suspect identified (%)</th><th>Unable to prosecute (%)</th></tr></thead><tbody>`;
+  for (const [pid, score] of grp) {
+    const i = forceById.get(pid), X = i === undefined ? null : R.forces[i], pname = i === undefined ? ((MAP && MAP.names[pid]) || pid) : shortName(DS.forces[i].name);
+    if (!X || !X.total) { h += `<tr><td>${esc(pname)}</td><td>${score === null ? '' : Math.round(score * 100)}</td><td colspan="5" style="text-align:left;color:var(--muted)">No data for this period</td></tr>`; continue; }
+    h += `<tr${score === null ? ' class="hi"' : ''}><td>${esc(pname)}</td><td>${score === null ? 'This force' : Math.round(score * 100)}</td><td>${fmtC(crimeV(X))}</td><td>${chg(X.change)}</td>` +
+      `<td>${gr(X, 'court')}</td><td>${gr(X, 'nosus')}</td><td>${gr(X, 'unable')}</td></tr>`;
+  }
+  const gv = (m, f) => { const v = groupValue(peerIdx, m); return v === null ? 'n/a' : f(v); };
+  h += `<tr class="total"><td>7 most similar combined</td><td></td><td>${rate ? gv('volume', fmtRate) : fmt(sum(peerIdx.map(i => R.forces[i].total)))}</td><td>${gv('change', v => chg(v))}</td>` +
+    ['court', 'nosus', 'unable'].map(g => `<td>${gv('g:' + g, v => v.toFixed(1) + '%')}</td>`).join('') + '</tr>';
+  h += `<tr class="total"><td>All forces</td><td></td><td>${rate ? fmtRate(rateAll(F => F.total)) : fmt(R.all.total)}</td><td>${chg(R.all.change)}</td>` +
+    ['court', 'nosus', 'unable'].map(g => `<td>${R.all.outTotal ? groupRate(R.all, g).toFixed(1) + '%' : 'n/a'}</td>`).join('') + '</tr></tbody>';
+  $('f-msfTable').innerHTML = h;
+}
+
 function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 
 // ------------------------------------------------------------ tooltip + resize

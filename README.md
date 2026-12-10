@@ -15,7 +15,8 @@ for every police force from [data.police.uk](https://data.police.uk/) (bulk arch
   area or a bar to open that force's report. **Compare** narrows the page to one force and its
   7 most similar forces (Home Office Most Similar Forces), with their similarity scores.
 * **Force report:** one force against all forces: crime mix, outcome profile, indexed trend,
-  and the full outcome breakdown.
+  and the full outcome breakdown, plus a comparison with its Home Office most similar forces
+  (ranking, outcome profile against the 7 combined, and a summary table).
 
 Filters for date range, crime types and anti-social behaviour apply to every page. **Show figures as**
 switches every page between numbers and rates **per 1,000 people**.

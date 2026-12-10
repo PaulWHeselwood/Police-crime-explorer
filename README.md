@@ -12,7 +12,8 @@ for every police force from [data.police.uk](https://data.police.uk/) (bulk arch
 * **Compare forces:** a map of police force areas shaded low to high on a chosen measure, next to
   all forces ranked on the same measure (recorded crime, change on a year earlier, or each outcome
   group as a share of crimes or a number), plus trend small-multiples for every force. Select an
-  area or a bar to open that force's report.
+  area or a bar to open that force's report. **Compare** narrows the page to one force and its
+  7 most similar forces (Home Office Most Similar Forces), with their similarity scores.
 * **Force report:** one force against all forces: crime mix, outcome profile, indexed trend,
   and the full outcome breakdown.
 
@@ -37,6 +38,18 @@ python3 build_ons.py --out docs && cp docs/population.json docs/forces_map.json 
 ```
 
 Without these files the explorer still works, with numbers only and no map.
+
+### Most similar forces
+
+`build_msf.py` downloads the Home Office [Most Similar Forces](https://www.gov.uk/government/publications/most-similar-forces)
+groups (Annex B, published July 2026) and writes `msf.json`. Each force area in England and Wales
+has its own group of the 7 force areas most similar to it on demographic, socio-economic and
+environmental indicators, with a similarity score. The groups are not mutually exclusive, and the
+City of London and Northern Ireland have none. Run it again when the Home Office publishes an update:
+
+```bash
+python3 build_msf.py --out docs && cp docs/msf.json web/
+```
 
 ```bash
 python3 police_query.py serve                                   # open the explorer locally

@@ -366,7 +366,7 @@ def serve(port, data_path, open_browser=True):
             if path == "/data.json":
                 with open(data_path, "rb") as f:
                     return self._send(200, f.read(), "application/json")
-            if path in ("/population.json", "/forces_map.json"):   # optional: from build_ons.py
+            if path in ("/population.json", "/forces_map.json", "/msf.json"):   # optional: build_ons.py, build_msf.py
                 aux = os.path.join(os.path.dirname(os.path.abspath(data_path)), path[1:])
                 if os.path.exists(aux):
                     with open(aux, "rb") as f:
@@ -415,8 +415,8 @@ def build_report(data_path, out, force=None, start=None, end=None, view=None):
     page = page.replace("<title>Police Crime Explorer</title>", f"<title>{html.escape(title)}</title>", 1)
     blob = lambda o: json.dumps(o, separators=(",", ":")).replace("<", "\\u003c")
     embed = '<script type="application/json" id="embedded-data">' + blob(ds) + "</script>"
-    # Population and map (from build_ons.py) travel with the report when they sit beside the data.
-    for name, el in (("population.json", "embedded-pop"), ("forces_map.json", "embedded-map")):
+    # Population, map and most similar forces (build_ons.py, build_msf.py) travel with the report when they sit beside the data.
+    for name, el in (("population.json", "embedded-pop"), ("forces_map.json", "embedded-map"), ("msf.json", "embedded-msf")):
         aux = os.path.join(os.path.dirname(os.path.abspath(data_path)), name)
         if os.path.exists(aux):
             with open(aux) as f:

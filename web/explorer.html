@@ -135,6 +135,7 @@ svg.map path.area[data-force]{cursor:pointer}
 svg.map path.area[data-tip]:hover{stroke:var(--text)}
 svg.map .frame{fill:var(--surface);stroke:var(--muted)}
 svg.map .src{fill:none;stroke:var(--muted)}
+svg.map path.area.out{fill:var(--track)}
 svg.map path.area.nd,svg.map rect.nd{fill:var(--surface);stroke:var(--muted);stroke-dasharray:2 2}
 .multiples{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .mini{border:1px solid var(--line);border-radius:8px;padding:8px 10px 6px;min-width:0;cursor:pointer;background:var(--surface)}
@@ -266,9 +267,15 @@ body[data-view="compare"] .only-compare{display:flex}
           <p class="note" id="c-note"></p>
       <div class="warn" id="c-warn" hidden style="margin-bottom:10px"></div>
         </div>
-        <div class="field">
-          <label for="metric">Measure</label>
-          <select id="metric"></select>
+        <div class="row">
+          <div class="field" id="groupField">
+            <label for="group">Compare</label>
+            <select id="group"></select>
+          </div>
+          <div class="field">
+            <label for="metric">Measure</label>
+            <select id="metric"></select>
+          </div>
         </div>
       </div>
       <div class="cmp-grid">
@@ -280,6 +287,10 @@ body[data-view="compare"] .only-compare{display:flex}
           <div class="legend" id="c-legend" style="margin:0 0 8px"></div>
           <svg class="chart" id="c-chart" role="img" aria-label="Forces ranked by the selected measure"></svg>
         </div>
+      </div>
+      <div id="c-groupBox" hidden style="margin-top:16px">
+        <p class="note" id="c-groupNote"></p>
+        <div class="scroll"><table id="c-group"></table></div>
       </div>
     </section>
     <section class="card">
@@ -379,8 +390,8 @@ function groupOf(o) {
 
 let DS = null, ALL_MONTHS = [];
 let catIds = [], asbIdx = -1, outGroup = [], forceById = new Map();
-const state = {view: 'national', force: null, from: null, to: null, cats: null, asb: false, matrix: 'pct', metric: 'volume', units: 'n'};
-let POP = null, MAP = null;   // optional: ONS population (population.json) and force area shapes (forces_map.json)
+const state = {view: 'national', force: null, from: null, to: null, cats: null, asb: false, matrix: 'pct', metric: 'volume', units: 'n', group: ''};
+let POP = null, MAP = null, MSF = null;   // optional: ONS population (population.json) and force area shapes (forces_map.json)
 
 async function loadData() {
   const emb = document.getElementById('embedded-data');
@@ -398,7 +409,7 @@ async function loadAux(file, embId) {
 
 async function init() {
   setStatus('Loading data for all forces…');
-  try { [DS, POP, MAP] = await Promise.all([loadData(), loadAux('population.json', 'embedded-pop'), loadAux('forces_map.json', 'embedded-map')]); }
+  try { [DS, POP, MAP, MSF] = await Promise.all([loadData(), loadAux('population.json', 'embedded-pop'), loadAux('forces_map.json', 'embedded-map'), loadAux('msf.json', 'embedded-msf')]); }
   catch (e) { setStatus('Could not load the data: ' + e.message + '. Reload the page to try again.', true); return; }
   ALL_MONTHS = DS.months.slice();
   catIds = DS.categories.map(c => c.id);
@@ -413,6 +424,7 @@ async function init() {
   state.to = preset.to && ALL_MONTHS.includes(preset.to) ? preset.to : ALL_MONTHS[ALL_MONTHS.length - 1];
   state.from = preset.from && ALL_MONTHS.includes(preset.from) ? preset.from : ALL_MONTHS[Math.max(0, ALL_MONTHS.length - 12)];
   state.cats = new Set(catIds.filter(id => id !== ASB));
+  if (MSF && MSF.groups[preset.group || store.get('pce.group')] && forceById.has(preset.group || store.get('pce.group'))) state.group = preset.group || store.get('pce.group');
   if (POP && (preset.units === 'rate' || (!preset.units && store.get('pce.units') === 'rate'))) state.units = 'rate';
   buildControls();
   const fromHash = location.hash.slice(1);
@@ -427,6 +439,7 @@ async function init() {
     `Outcome groups are this tool's grouping of the published categories. ` +
     (POP ? `Rates per 1,000 people use ONS mid-year population estimates for each police force area (mid-${esc(popYears()[0])} to mid-${esc(popYears().slice(-1)[0])}; each month uses its year's estimate, or the latest available). British Transport Police has no resident population, so it has no rates. `
          : 'Population figures are not loaded, so only numbers are shown. ') +
+    (MSF ? `Most similar forces: Home Office, Most Similar Forces (published ${esc(mName(MSF.published.slice(0, 7)))}), groups of the 7 force areas most similar on demographic, socio-economic and environmental indicators; the City of London and Northern Ireland are not included. ` : '') +
     (MAP ? 'Map boundaries: ONS Police Force Areas (December 2024) and Countries (December 2024). Contains OS data © Crown copyright and database right 2024. ' : '') +
     `Contains public sector information licensed under the Open Government Licence v3.0.`;
 }
@@ -523,6 +536,13 @@ function buildControls() {
     b.onclick = () => { state.units = b.dataset.units; store.set('pce.units', state.units); syncUnits(); render(); };
   });
   $('metric').onchange = e => { state.metric = e.target.value; render(); };
+  if (MSF) {
+    const opts = DS.forces.filter(f => MSF.groups[f.id]).sort((a, b) => a.name.localeCompare(b.name));
+    $('group').innerHTML = `<option value="">All forces</option><optgroup label="A force and its 7 most similar forces">` +
+      opts.map(f => `<option value="${esc(f.id)}">${esc(shortName(f.name))} and most similar forces</option>`).join('') + '</optgroup>';
+    $('group').value = state.group;
+    $('group').onchange = e => { state.group = e.target.value; store.set('pce.group', state.group); render(); };
+  } else $('groupField').hidden = true;
   syncUnits();
   document.querySelectorAll('nav.tabs a').forEach(a => a.onclick = e => { e.preventDefault(); setView(a.dataset.view, true); });
   addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['national','compare','force'].includes(h) && h !== state.view) setView(h, false); });
@@ -907,35 +927,42 @@ function metricFmt(v, metric) {
 function renderCompare() {
   const metric = state.metric;
   const label = $('metric').selectedOptions[0].textContent;
-  const hiIdx = -1, rate = RATE();   // no highlighted force on this tab
+  const rate = RATE(), grp = msfGroup();
+  const inGroup = grp ? new Set(grp.map(([id]) => forceById.get(id)).filter(i => i !== undefined)) : null;
+  const inScope = i => !inGroup || inGroup.has(i);
+  const hiIdx = grp ? forceById.get(state.group) : -1;   // the group's own force is picked out
+  const anchor = grp ? shortName(DS.forces[hiIdx].name) : '';
   let rows = DS.forces.map((f, i) => ({i, name: f.name, v: metricValue(R.forces[i], metric), A: R.forces[i]}))
-    .filter(r => r.A.total > 0);
+    .filter(r => r.A.total > 0 && inScope(r.i));
   const valid = rows.filter(r => r.v !== null && isFinite(r.v));
   const missing = rows.length - valid.length;
   valid.sort((a, b) => b.v - a.v);
-  const refV = isCount(metric) && !rate ? sum(valid.map(r => r.v)) / Math.max(1, valid.length) : metricValue(R.all, metric);
-  const refLabel = isCount(metric) && !rate ? 'Average force' : 'All forces';
-  $('c-title').textContent = label;
+  const avgForce = isCount(metric) && !rate;
+  const refV = avgForce ? sum(valid.map(r => r.v)) / Math.max(1, valid.length) : grp ? groupValue([...inGroup], metric) : metricValue(R.all, metric);
+  const refLabel = avgForce ? (grp ? 'Average force in group' : 'Average force') : grp ? 'Group combined' : 'All forces';
+  $('c-title').textContent = grp ? `${label}: ${anchor} and its most similar forces` : label;
   const btpOut = rate && isCount(metric) && R.forces.some((A, i) => A.total && !A.pop);
   const extra = metric === 'change' ? changeNote()
     : metric.startsWith('g:') ? 'Share of each force\'s crimes in this outcome group, for the selected crime types.'
     : rate ? `Per 1,000 people, using ONS mid-year population estimates for each police force area.${btpOut ? ' British Transport Police has no resident population, so it is not ranked.' : ''}`
     : `${metric.startsWith('gn:') ? 'Number of crimes with this outcome. ' : ''}Raw numbers reflect force size; switch to Per 1,000 people for a fair comparison.`;
-  $('c-note').textContent = `${valid.length} forces ranked. ${extra}`;
-  const noData = DS.forces.filter((f, i) => !R.forces[i].total).map(f => shortName(f.name));
-  const incF = DS.forces.map((f, i) => [f, R.forces[i]]).filter(([f, A]) => A.total && (A.incomplete.length || (metric === 'change' && A.incompletePrev.length)));
-  const noOutF = metric.startsWith('g') ? DS.forces.filter((f, i) => NO_OUTCOMES[i] && R.forces[i].total).map(f => shortName(f.name)) : [];
+  $('c-note').textContent = (grp ? `${anchor} and the 7 force areas the Home Office rates most similar to it. ` : '') + `${valid.length} forces ranked. ${extra}`;
+  const gmpOut = grp && grp.some(([id]) => id === 'greater-manchester');
+  const noData = DS.forces.filter((f, i) => !R.forces[i].total && inScope(i)).map(f => shortName(f.name)).concat(gmpOut ? ['Greater Manchester (does not publish to police.uk)'] : []);
+  const incF = DS.forces.map((f, i) => [f, R.forces[i], i]).filter(([f, A, i]) => inScope(i) && A.total && (A.incomplete.length || (metric === 'change' && A.incompletePrev.length)));
+  const noOutF = metric.startsWith('g') ? DS.forces.filter((f, i) => NO_OUTCOMES[i] && R.forces[i].total && inScope(i)).map(f => shortName(f.name)) : [];
   $('c-warn').hidden = !incF.length && !noData.length && !noOutF.length;
   $('c-warn').innerHTML = (noData.length ? `<b>No data in this range:</b> ${esc(noData.join(', '))}. ` : '') +
     (noOutF.length ? `<b>No outcome data published:</b> ${esc(noOutF.join(', '))} (left out of this ranking). ` : '') + (!incF.length ? '' : `<b>Incomplete data:</b> ` + incF.map(([f, A]) => `${esc(shortName(f.name))} (${esc(fmtMonths(A.incomplete.length ? A.incomplete : A.incompletePrev))}${A.incomplete.length ? '' : ', year earlier'})`).join('; ') +
     (metric === 'change' ? '. These forces are left out of the change ranking.' : metric.startsWith('g:') ? '. Their outcome rates cover only the months they published.' : rate ? '. Their rates are understated.' : '. Their volumes are understated.'));
   $('c-legend').innerHTML = (metric === 'change'
     ? `<span class="key"><i class="sq" style="background:var(--up)"></i>Increase</span><span class="key"><i class="sq" style="background:var(--down)"></i>Decrease</span>`
-    : '') +
+    : grp ? `<span class="key"><i class="sq" style="background:var(--bar)"></i>Similar force</span><span class="key"><i class="sq" style="background:var(--bar-hi)"></i>${esc(anchor)}</span>` : '') +
     (refV !== null ? `<span class="key"><i style="background:var(--text);height:2px"></i>${refLabel}: ${metricFmt(refV, metric)}</span>` : '');
   const svg = $('c-chart');
-  renderMap(valid, metric, label);
-  if (!valid.length) { svg.setAttribute('height', 60); svg.innerHTML = `<text x="10" y="30">No values for this selection.</text>`; renderMultiples(); return; }
+  renderMap(valid, metric, label, inGroup, hiIdx);
+  groupTable_(grp, valid, metric, label);
+  if (!valid.length) { svg.setAttribute('height', 60); svg.innerHTML = `<text x="10" y="30">No values for this selection.</text>`; renderMultiples(inGroup, hiIdx); return; }
   const W = svg.clientWidth || 900, rowH = 22, padT = 6, padB = 22;
   const nameW = Math.min(230, Math.max(120, W * 0.32)), valW = 64;
   const H = padT + valid.length * rowH + padB;
@@ -951,8 +978,10 @@ function renderCompare() {
     const y = padT + k * rowH, hi = r.i === hiIdx;
     const a = sx(Math.min(0, r.v)), b = sx(Math.max(0, r.v)), w = Math.max(1, b - a);
     const cls = metric === 'change' ? (r.v >= 0 ? 'up' : 'down') : hi ? 'hi' : '';
+    const sim = grp && grp.find(([id]) => id === DS.forces[r.i].id);
     const tip = `<b>${esc(r.name)}</b><br>${esc(label)}: ${metricFmt(r.v, metric)}<br>Rank ${k + 1} of ${valid.length}` +
-      (metric !== 'volume' || rate ? `<br>${fmt(r.A.total)} crimes` : '') + (rate && r.A.pop ? `<br>Population ${fmtPop(r.A.pop)}` : '');
+      (metric !== 'volume' || rate ? `<br>${fmt(r.A.total)} crimes` : '') + (rate && r.A.pop ? `<br>Population ${fmtPop(r.A.pop)}` : '') +
+      (sim && sim[1] !== null ? `<br>Similarity to ${esc(anchor)}: ${Math.round(sim[1] * 100)}%` : '');
     const rr = Math.min(4, w / 2, (rowH - 8) / 2);
     const bar = r.v >= 0
       ? `M${a},${y + 4} H${b - rr} Q${b},${y + 4} ${b},${y + 4 + rr} V${y + rowH - 4 - rr} Q${b},${y + rowH - 4} ${b - rr},${y + rowH - 4} H${a} Z`
@@ -965,8 +994,38 @@ function renderCompare() {
   if (minV < 0) g += `<line class="axis" x1="${sx(0)}" x2="${sx(0)}" y1="${padT}" y2="${H - padB}"/>`;
   svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
   svg.onclick = e => { const gEl = e.target.closest('[data-force]'); if (gEl) openForce(gEl.dataset.force); };
-  renderMultiples();
+  renderMultiples(inGroup, hiIdx);
 }
+// Table of the most similar group: similarity score next to the selected measure.
+function groupTable_(grp, valid, metric, label) {
+  $('c-groupBox').hidden = !grp; if (!grp) { $('c-group').innerHTML = ''; return; }
+  const anchor = shortName(DS.forces[forceById.get(state.group)].name);
+  const rank = new Map(valid.map((r, k) => [DS.forces[r.i].id, k + 1])), dup = metric === 'volume' && !RATE();
+  $('c-groupNote').textContent = `Home Office Most Similar Forces group for ${anchor} (published ${mName(MSF.published.slice(0, 7))}). Similarity is on demographic, socio-economic and environmental indicators; higher is more similar. Ranks are within this group.`;
+  $('c-group').innerHTML = `<thead><tr><th>Force</th><th>Similarity to ${esc(anchor)} (%)</th><th>${esc(label)}</th><th>Rank in group</th>${dup ? '' : '<th>Recorded crime</th>'}</tr></thead><tbody>` +
+    grp.map(([id, score]) => {
+      const i = forceById.get(id), A = i === undefined ? null : R.forces[i], v = A && A.total ? metricValue(A, metric) : null;
+      const name = i === undefined ? (MAP && MAP.names[id]) || id : DS.forces[i].name;
+      return `<tr${score === null ? ' class="hi"' : ''}><td>${esc(shortName(name))}</td><td>${score === null ? 'Selected force' : Math.round(score * 100)}</td>` +
+        `<td>${i === undefined ? 'No data' : metricFmt(v, metric)}</td><td>${rank.has(id) ? rank.get(id) + ' of ' + valid.length : '–'}</td>${dup ? '' : `<td>${A ? fmt(A.total) : '–'}</td>`}</tr>`;
+    }).join('') + '</tbody>';
+}
+// Most similar group: the chosen force first, then its 7 most similar forces (Home Office MSF).
+function msfGroup() {
+  if (!MSF || !state.group || !MSF.groups[state.group]) return null;
+  return [[state.group, null], ...MSF.groups[state.group]];
+}
+// Combined value for a set of forces (shares and rates pool the group; numbers use the average force).
+function groupValue(idxs, metric) {
+  const per = Math.max(1, R.months.length), F = idxs.map(i => [i, R.forces[i]]).filter(([i, A]) => A.total > 0);
+  if (metric === 'change') { let c = 0, p = 0; for (const [i, A] of F) if (R.comparable[i] && A.prev) { c += A.total; p += A.prev; } return R.prevAvailable && p ? 100 * (c - p) / p : null; }
+  if (metric.startsWith('g:')) { const g = metric.slice(2); let n = 0, t = 0; for (const [i, A] of F) if (!A.noOutcomes) { n += A.groups.get(g) || 0; t += A.outTotal; } return t ? 100 * n / t : null; }
+  if (!RATE()) return null;
+  const gn = metric.startsWith('gn:'), get = gn ? A => A.groups.get(metric.slice(3)) || 0 : A => A.total;
+  let n = 0, p = 0; for (const [i, A] of F) if (A.pop && !(gn && A.noOutcomes)) { n += get(A); p += A.pop; }
+  return p ? 1000 * n / p / (metric === 'perMonth' ? per : 1) : null;
+}
+
 // ---------- map (Compare): force areas shaded by the selected measure, low to high
 const SEQ = ['--s1', '--s2', '--s4', '--s5', '--s7'];
 const DIV = ['--dv1', '--dv2', '--dv3', '--dv4', '--dv5', '--dv6', '--dv7'];
@@ -979,7 +1038,7 @@ function mapClasses(vals, metric) {
   const pick = n === 1 ? [2] : Array.from({length: n}, (_, j) => Math.round(j * 4 / (n - 1)));
   return {breaks, fills: pick.map(j => SEQ[j]), min: s[0], max: s[s.length - 1]};
 }
-function renderMap(valid, metric, label) {
+function renderMap(valid, metric, label, inGroup = null, hiIdx = -1) {
   const svg = $('c-map'), col = $('mapCol');
   col.hidden = !MAP; if (!MAP) return;
   const W = svg.clientWidth || 480, k = MAP.width / W;   // SVG units per screen pixel
@@ -989,6 +1048,8 @@ function renderMap(valid, metric, label) {
   const short = v => isCount(metric) ? (RATE() ? fmtRate(v) : fmtAxis(Math.round(v))) : metric === 'change' ? (v > 0 ? '+' : '') + v + '%' : v.toFixed(1) + '%';
   const tipFor = id => {
     const e = byId.get(id), fi = forceById.get(id), name = fi !== undefined ? DS.forces[fi].name : (MAP.names[id] || id);
+    const out = inGroup && !(fi !== undefined && inGroup.has(fi)) && !(id === 'greater-manchester' && msfGroup().some(([g]) => g === id));
+    if (out) return {e: null, tip: `<b>${esc(name)}</b><br>Not in this group`, out: true};
     const why = id === 'greater-manchester' ? 'Greater Manchester Police does not publish data to police.uk'
       : fi === undefined ? 'No data' : !R.forces[fi].total ? 'No data in this range' : NO_OUTCOMES[fi] && metric.startsWith('g') ? 'Publishes no outcome data'
       : metric === 'change' && (R.forces[fi].incomplete.length || R.forces[fi].incompletePrev.length) ? 'Incomplete data, so change is not shown' : 'No value for this selection';
@@ -997,19 +1058,24 @@ function renderMap(valid, metric, label) {
       : `<b>${esc(name)}</b><br>${esc(why)}`;
     return {e, tip};
   };
+  let top = '';   // the group's own force is outlined and drawn last
   const area = (id, d) => {
-    const {e, tip} = tipFor(id);
-    return `<path class="area${e ? '' : ' nd'}" d="${d}"${e ? ` style="fill:${fillOf(e.r.v)}"` : ''} data-tip="${esc(tip)}"${e ? ` data-force="${esc(id)}"` : ''}/>`;
+    const {e, tip, out} = tipFor(id), hi = forceById.get(id) === hiIdx;
+    const p = `<path class="area${out ? ' out' : e ? '' : ' nd'}" d="${d}"${e ? ` style="fill:${fillOf(e.r.v)}${hi ? `;stroke:var(--text);stroke-width:${2 * k}` : ''}"` : ''} data-tip="${esc(tip)}"${e ? ` data-force="${esc(id)}"` : ''}/>`;
+    if (hi) { top += p; return ''; }
+    return p;
   };
   let g = `<g style="stroke-width:${0.6 * k}">`;
   for (const [id, f] of Object.entries(MAP.forces)) g += area(id, f.d);
+  g += top; top = '';
   const I = MAP.inset, fs = 11 * k;
   g += `<rect class="src" x="${I.src[0]}" y="${I.src[1]}" width="${I.src[2]}" height="${I.src[3]}" style="stroke-width:${0.8 * k}"/>`;
   g += `<rect class="frame" x="${I.x}" y="${I.y}" width="${I.w}" height="${I.h}" style="stroke-width:${0.8 * k}"/>`;
   for (const [id, d] of Object.entries(I.forces)) g += area(id, d);
-  g += '</g>';
+  g += top + '</g>';
   // The City of London is a few pixels across even in the inset: circle it and give it a larger target.
-  const cityD = I.forces['city-of-london'];
+  const cityIdx = forceById.get('city-of-london');
+  const cityD = !inGroup || inGroup.has(cityIdx) ? I.forces['city-of-london'] : null;
   if (cityD) {
     const nums = cityD.match(/-?[\d.]+/g).map(Number), xs = nums.filter((v, i) => i % 2 === 0), ys = nums.filter((v, i) => i % 2);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, {e, tip} = tipFor('city-of-london');
@@ -1030,7 +1096,8 @@ function renderMap(valid, metric, label) {
   const H = ty + 6 * k;
   svg.setAttribute('viewBox', `0 0 ${MAP.width} ${H}`); svg.setAttribute('height', H / k); svg.innerHTML = g;
   svg.onclick = e => { const el = e.target.closest('[data-force]'); if (el) openForce(el.dataset.force); };
-  $('c-mapNote').textContent = (cl.div ? 'Shaded by change: blue for falls, red for rises. ' : 'Shaded in five bands with roughly equal numbers of forces. ') +
+  $('c-mapNote').textContent = (inGroup ? `Only the group is shaded; the outlined area is ${shortName(DS.forces[hiIdx].name)}. ` : '') +
+    (cl.div ? 'Shaded by change: blue for falls, red for rises. ' : inGroup ? 'Shaded in bands across the group, low to high. ' : 'Shaded in five bands with roughly equal numbers of forces. ') +
     'Select an area to open its force report. British Transport Police polices the railways, so it has no area on the map.' +
     (RATE() && isCount(metric) ? ' The City of London has very few residents for the number of people who work in or visit it, so its figures per 1,000 people are far higher than anywhere else.' : '');
 }
@@ -1038,10 +1105,9 @@ function renderMap(valid, metric, label) {
 function shortName(n) { return n.replace(/ (Constabulary|Police Service|Police)$/,'').replace(/^Police Service of /, ''); }
 function openForce(id) { state.force = id; $('force').value = id; store.set('pce.force', id); setView('force', true); scrollTo({top: 0}); }
 
-function renderMultiples() {
+function renderMultiples(inGroup = null, hiIdx = -1) {
   const allVals = R.months.map(m => R.all.byMonth.get(m) || 0), allIdx = indexSeries(allVals);  // all forces: shape only
-  const hiIdx = -1;
-  const items = DS.forces.map((f, i) => ({i, f, A: R.forces[i]})).filter(x => x.A.total > 0)
+  const items = DS.forces.map((f, i) => ({i, f, A: R.forces[i]})).filter(x => x.A.total > 0 && (!inGroup || inGroup.has(x.i)))
     .sort((a, b) => (b.A.change ?? -1e9) - (a.A.change ?? -1e9));
   const W = 160, H = 46;
   let lo = Infinity, hi = -Infinity;
@@ -1250,6 +1316,7 @@ function scrapeTable(tbl) {
   return rows.length ? {head, rows} : null;
 }
 
+const fname0 = id => DS.forces[forceById.get(id)].name;
 async function buildModel() {
   const view = $('v-' + state.view);
   const fname = DS.forces[forceById.get(state.force)].name;
@@ -1258,7 +1325,7 @@ async function buildModel() {
   const allCats = catIds.filter(id => id !== ASB);
   const filters = [['Period', `${period} (${R.months.length} month${R.months.length > 1 ? 's' : ''})`]];
   if (state.view === 'force') filters.push(['Force', fname]);
-  if (state.view === 'compare') filters.push(['Measure', $('metric').selectedOptions[0].textContent]);
+  if (state.view === 'compare') { if (msfGroup()) filters.push(['Compared', `${fname0(state.group)} and its 7 most similar forces (Home Office Most Similar Forces)`]); filters.push(['Measure', $('metric').selectedOptions[0].textContent]); }
   filters.push(['Figures shown as', RATE() ? 'Per 1,000 people (ONS mid-year population estimates)' : 'Numbers']);
   filters.push(['Crime types', state.cats.size === allCats.length ? 'All' : state.cats.size ? DS.categories.filter(c => state.cats.has(c.id)).map(c => c.name).join(', ') : 'None']);
   filters.push(['Anti-social behaviour', state.asb ? 'Counted as crime' : 'Excluded (reported separately)']);

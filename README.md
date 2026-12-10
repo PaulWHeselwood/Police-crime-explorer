@@ -9,12 +9,34 @@ for every police force from [data.police.uk](https://data.police.uk/) (bulk arch
 (November 2023 to October 2026, 17.8 million records). It has three report pages:
 
 * **All forces:** totals, the monthly trend, crime by type with year-on-year change, outcome groups, and outcomes by crime type.
-* **Compare forces:** all forces ranked on a chosen measure (volume, change on a year earlier,
-  or the share of crimes in each outcome group), plus trend small-multiples for every force.
+* **Compare forces:** a map of police force areas shaded low to high on a chosen measure, next to
+  all forces ranked on the same measure (recorded crime, change on a year earlier, or each outcome
+  group as a share of crimes or a number), plus trend small-multiples for every force. Select an
+  area or a bar to open that force's report.
 * **Force report:** one force against all forces: crime mix, outcome profile, indexed trend,
   and the full outcome breakdown.
 
-Filters for date range, crime types and anti-social behaviour apply to every page.
+Filters for date range, crime types and anti-social behaviour apply to every page. **Show figures as**
+switches every page between numbers and rates **per 1,000 people**.
+
+### Population and map
+
+`build_ons.py` fetches both from the Office for National Statistics and writes them beside the data:
+
+* `population.json`: mid-year population estimates for each police force area (mid-2022 to
+  mid-2025), built from the ONS local authority estimates on Nomis and the ONS lookup of local
+  authorities to police force areas. Northern Ireland is the sum of its 11 council areas.
+  Each month uses its own year's estimate, or the latest available.
+* `forces_map.json`: police force area boundaries (ONS, December 2024, generalised), projected
+  and simplified for the screen, with an enlarged London inset.
+
+Run it again after each annual ONS population release (usually in the summer):
+
+```bash
+python3 build_ons.py --out docs && cp docs/population.json docs/forces_map.json web/
+```
+
+Without these files the explorer still works, with numbers only and no map.
 
 ```bash
 python3 police_query.py serve                                   # open the explorer locally
@@ -76,7 +98,9 @@ in October 2026).
   change comparisons. The all-forces change compares only forces with complete data in both periods.
 * **Police Service of Northern Ireland** publishes crimes but no outcomes. It is left out of all-forces
   outcome figures and outcome rankings.
-* Volumes are not adjusted for population. Compare forces on shares, outcome rates and trends.
+* Rates per 1,000 people use resident population. **British Transport Police** has none, so it has
+  no rates and no area on the map. The **City of London** has very few residents for the number of
+  people who work in or visit it, so its rates are far higher than anywhere else.
 * Outcome groups (charged/court, out-of-court, no suspect, unable to prosecute, and so on) are
   this tool's grouping of the published outcome categories.
 

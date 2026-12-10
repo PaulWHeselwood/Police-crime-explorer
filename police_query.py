@@ -366,6 +366,11 @@ def serve(port, data_path, open_browser=True):
             if path == "/data.json":
                 with open(data_path, "rb") as f:
                     return self._send(200, f.read(), "application/json")
+            if path in ("/population.json", "/forces_map.json"):   # optional: from build_ons.py
+                aux = os.path.join(os.path.dirname(os.path.abspath(data_path)), path[1:])
+                if os.path.exists(aux):
+                    with open(aux, "rb") as f:
+                        return self._send(200, f.read(), "application/json")
             return self._send(404, "not found", "text/plain")
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
@@ -408,8 +413,15 @@ def build_report(data_path, out, force=None, start=None, end=None, view=None):
     page = explorer_page()
     title = (next(f["name"] for f in ds["forces"] if f["id"] == force) if force else "All Forces") + " Crime Report"
     page = page.replace("<title>Police Crime Explorer</title>", f"<title>{html.escape(title)}</title>", 1)
-    embed = ('<script type="application/json" id="embedded-data">'
-             + json.dumps(ds, separators=(",", ":")).replace("<", "\\u003c") + "</script>"
+    blob = lambda o: json.dumps(o, separators=(",", ":")).replace("<", "\\u003c")
+    embed = '<script type="application/json" id="embedded-data">' + blob(ds) + "</script>"
+    # Population and map (from build_ons.py) travel with the report when they sit beside the data.
+    for name, el in (("population.json", "embedded-pop"), ("forces_map.json", "embedded-map")):
+        aux = os.path.join(os.path.dirname(os.path.abspath(data_path)), name)
+        if os.path.exists(aux):
+            with open(aux) as f:
+                embed += f'<script type="application/json" id="{el}">' + blob(json.load(f)) + "</script>"
+    embed += (""
              + f"<script>window.REPORT_PRESET = {json.dumps(preset)};</script>")
     with open(out, "w") as f:
         f.write(PAGE_SHELL.format(embed + page))

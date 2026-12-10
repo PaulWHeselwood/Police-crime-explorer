@@ -366,7 +366,8 @@ def serve(port, data_path, open_browser=True):
             if path == "/data.json":
                 with open(data_path, "rb") as f:
                     return self._send(200, f.read(), "application/json")
-            if path in ("/population.json", "/forces_map.json", "/msf.json"):   # optional: build_ons.py, build_msf.py
+            if path in ("/population.json", "/forces_map.json", "/msf.json", "/csps.json", "/csp_data.json"):
+                # optional: build_ons.py, build_msf.py, build_csp.py + build_from_archive.py --csp-out
                 aux = os.path.join(os.path.dirname(os.path.abspath(data_path)), path[1:])
                 if os.path.exists(aux):
                     with open(aux, "rb") as f:
@@ -384,7 +385,7 @@ def serve(port, data_path, open_browser=True):
         pass
 
 
-def build_report(data_path, out, force=None, start=None, end=None, view=None):
+def build_report(data_path, out, force=None, start=None, end=None, view=None, csp=None):
     """Write a self-contained HTML report (the explorer with its data embedded and preset)."""
     import dataset as dsmod
     ds = dsmod.load(data_path)
@@ -399,6 +400,27 @@ def build_report(data_path, out, force=None, start=None, end=None, view=None):
             if len(match) != 1:
                 sys.exit(f"Unknown force '{force}'. Options: {', '.join(sorted(ids))}")
             force = match[0]
+    here = os.path.dirname(os.path.abspath(data_path))
+    csp_meta = csp_ds = None
+    if csp:
+        try:
+            with open(os.path.join(here, "csps.json")) as f:
+                csp_meta = json.load(f)
+            csp_ds = dsmod.load(os.path.join(here, "csp_data.json"))
+        except FileNotFoundError:
+            sys.exit("CSP reports need csps.json and csp_data.json beside the data (build_csp.py, build_from_archive.py --csp-out).")
+        match = [c for c in csp_meta["csps"] if csp.lower() in (c["id"].lower(), c["name"].lower())] or \
+                [c for c in csp_meta["csps"] if csp.lower() in c["name"].lower()]
+        if len(match) != 1:
+            sys.exit(f"Unknown or ambiguous Community Safety Partnership '{csp}'" +
+                     (f": {', '.join(c['name'] for c in match[:12])}" if match else ""))
+        unit = match[0]
+        csp, force = unit["id"], unit["force"]
+        # Only the partnerships in this force travel with the report (the comparisons need them).
+        keep_ids = {c["id"] for c in csp_meta["csps"] if c["force"] == unit["force"]}
+        csp_meta = dict(csp_meta, csps=[c for c in csp_meta["csps"] if c["id"] in keep_ids],
+                        population={y: {k: v for k, v in p.items() if k in keep_ids} for y, p in csp_meta["population"].items()},
+                        maps={unit["force"]: csp_meta["maps"][unit["force"]]})
     # Keep the chosen months plus the same months a year earlier (for change figures).
     sel = [m for m in months if start <= m <= end]
     if not sel:
@@ -409,9 +431,20 @@ def build_report(data_path, out, force=None, start=None, end=None, view=None):
     remap = {old: new for new, old in enumerate(sorted(idx))}
     ds = dict(ds, months=new_months,
               rows=[[f, remap[m], c, o, n] for f, m, c, o, n in ds["rows"] if m in idx])
-    preset = {"view": view or ("force" if force else "national"), "force": force, "from": start, "to": end}
+    if csp_ds is not None:
+        cidx = {i for i, c in enumerate(csp_ds["forces"]) if c["id"] in keep_ids}
+        cmon = {i for i, m in enumerate(csp_ds["months"]) if m in keep}
+        fre = {old: new for new, old in enumerate(sorted(cidx))}
+        mre = {old: new for new, old in enumerate(sorted(cmon))}
+        csp_ds = dict(csp_ds, forces=[csp_ds["forces"][i] for i in sorted(cidx)],
+                      months=[csp_ds["months"][i] for i in sorted(cmon)],
+                      rows=[[fre[f], mre[m], c, o, n] for f, m, c, o, n in csp_ds["rows"] if f in cidx and m in cmon])
+    preset = {"view": view or ("csp" if csp else "force" if force else "national"), "force": force, "from": start, "to": end}
+    if csp:
+        preset["csp"] = csp
     page = explorer_page()
-    title = (next(f["name"] for f in ds["forces"] if f["id"] == force) if force else "All Forces") + " Crime Report"
+    title = (f"{unit['name']} Community Safety Partnership" if csp else
+             next(f["name"] for f in ds["forces"] if f["id"] == force) if force else "All Forces") + " Crime Report"
     page = page.replace("<title>Police Crime Explorer</title>", f"<title>{html.escape(title)}</title>", 1)
     blob = lambda o: json.dumps(o, separators=(",", ":")).replace("<", "\\u003c")
     embed = '<script type="application/json" id="embedded-data">' + blob(ds) + "</script>"
@@ -421,6 +454,9 @@ def build_report(data_path, out, force=None, start=None, end=None, view=None):
         if os.path.exists(aux):
             with open(aux) as f:
                 embed += f'<script type="application/json" id="{el}">' + blob(json.load(f)) + "</script>"
+    if csp_ds is not None:
+        embed += '<script type="application/json" id="embedded-cspmeta">' + blob(csp_meta) + "</script>"
+        embed += '<script type="application/json" id="embedded-csp">' + blob(csp_ds) + "</script>"
     embed += (""
              + f"<script>window.REPORT_PRESET = {json.dumps(preset)};</script>")
     with open(out, "w") as f:
@@ -444,7 +480,8 @@ def main():
     rp.add_argument("--force", help="force id or name; omit for an all-forces report")
     rp.add_argument("--from", dest="start", help="YYYY-MM (default: 12 months before the latest)")
     rp.add_argument("--to", dest="end", help="YYYY-MM (default: latest month)")
-    rp.add_argument("--view", choices=["national", "compare", "force"], help="page to open on")
+    rp.add_argument("--csp", help="Community Safety Partnership name or code, e.g. Norwich (needs csps.json and csp_data.json)")
+    rp.add_argument("--view", choices=["national", "compare", "force", "csp"], help="page to open on")
     rp.add_argument("--data", default=os.path.join(HERE, "web", "data.json"))
     rp.add_argument("--out", required=True)
 
@@ -470,7 +507,7 @@ def main():
         serve(a.port, a.data, not a.no_browser)
         return
     if a.cmd == "report":
-        print("Report written:", build_report(a.data, a.out, a.force, a.start, a.end, a.view))
+        print("Report written:", build_report(a.data, a.out, a.force, a.start, a.end, a.view, a.csp))
         return
     if a.cmd == "dates":
         print("\n".join(d["date"] for d in api("crimes-street-dates", cache=False)))

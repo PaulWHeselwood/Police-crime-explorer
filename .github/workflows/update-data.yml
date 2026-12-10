@@ -3,6 +3,12 @@ name: Update crime data
 # data.police.uk publishes a new month once a month, on no fixed date
 # (usually mid-to-late month). Checking every Monday picks each release up
 # within a week; runs with nothing new end without committing anything.
+#
+# A new month is built from that month's bulk archive (the last 36 months for
+# every force), which also refreshes the outcomes of earlier months and gives
+# each crime's LSOA, so the Community Safety Partnership data can be built in
+# the same pass. If the archive can't be downloaded, the forces are updated
+# from the API instead and the partnership data waits for the next archive.
 on:
   schedule:
     - cron: "17 6 * * 1"   # Mondays 06:17 UTC
@@ -26,34 +32,43 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch any newly published months
-        id: fetch
+      - name: Check for a newly published month
+        id: check
         run: |
-          latest() { python -c "import json;print(json.load(open('docs/data.json'))['months'][-1])"; }
-          before=$(latest)
-          python update_dataset.py --data docs/data.json --keep 36 --workers 8
-          cp docs/data.json web/data.json
-          after=$(latest)
-          echo "Latest month: $before -> $after"
-          if [ "$before" = "$after" ]; then
-            git checkout -- docs/data.json web/data.json   # drop the re-save (only the date stamp differs)
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "latest=$after" >> "$GITHUB_OUTPUT"
-          fi
+          have=$(python -c "import json;print(json.load(open('docs/data.json'))['months'][-1])")
+          latest=$(curl -sf https://data.police.uk/api/crimes-street-dates | python -c "import json,sys;print(json.load(sys.stdin)[0]['date'])")
+          echo "Data: $have, published: $latest"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          if [ "$latest" \> "$have" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
 
-      - name: Rebuild the static reports (latest 12 months)
-        if: steps.fetch.outputs.changed == 'true'
+      - name: Rebuild from the bulk archive
+        id: archive
+        if: steps.check.outputs.changed == 'true'
+        continue-on-error: true
         run: |
+          curl -fL --retry 4 --retry-delay 30 -o "$RUNNER_TEMP/archive.zip" \
+            "https://data.police.uk/data/archive/${{ steps.check.outputs.latest }}.zip"
+          python build_from_archive.py "$RUNNER_TEMP/archive.zip" --out docs/data.json --csp-out docs/csp_data.json
+          rm "$RUNNER_TEMP/archive.zip"
+
+      - name: Or add the month from the API (forces only)
+        if: steps.check.outputs.changed == 'true' && steps.archive.outcome != 'success'
+        run: python update_dataset.py --data docs/data.json --keep 36 --workers 8
+
+      - name: Rebuild the static reports
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          cp docs/data.json web/data.json
+          cp docs/csp_data.json web/csp_data.json
           python police_query.py report --view national --data docs/data.json --out docs/reports/all_forces_12m.html
           python police_query.py report --view compare  --data docs/data.json --out docs/reports/compare_12m.html
+          python police_query.py report --csp Norwich   --data docs/data.json --out docs/reports/norwich_csp_12m.html
 
       - name: Commit and push
-        if: steps.fetch.outputs.changed == 'true'
+        if: steps.check.outputs.changed == 'true'
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data.json web/data.json docs/reports/
-          git commit -m "Update crime data to ${{ steps.fetch.outputs.latest }}"
+          git add docs/data.json docs/csp_data.json web/data.json web/csp_data.json docs/reports/
+          git commit -m "Update crime data to ${{ steps.check.outputs.latest }}"
           git push

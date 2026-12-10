@@ -156,12 +156,15 @@ svg.map path.area.nd,svg.map rect.nd{fill:var(--surface);stroke:var(--muted);str
 .warn b{font-weight:650}
 .empty{padding:28px;text-align:center;color:var(--muted)}
 footer{color:var(--muted);font-size:12.5px;line-height:1.5}
-.only-force,.only-compare{display:none}
+.only-force,.only-compare,.only-csp{display:none}
 body[data-view="force"] .only-force{display:flex}
 body[data-view="compare"] .only-compare{display:flex}
+body[data-view="csp"] .only-csp{display:flex}
+#p-about ul{margin:6px 0 0;padding-left:20px;font-size:13.5px;line-height:1.5}
+#p-about .btn{margin-top:10px}
 @media (max-width:640px){
   h1{font-size:21px}
-  select#force{min-width:0;width:100%}
+  select#force,select#csp{min-width:0;width:100%}
   .row .field.grow{flex:1 1 100%}
   .barcell{min-width:80px}
 }
@@ -175,6 +178,7 @@ body[data-view="compare"] .only-compare{display:flex}
     <a href="#national" data-view="national">All forces</a>
     <a href="#compare" data-view="compare">Compare forces</a>
     <a href="#force" data-view="force">Force report</a>
+    <a href="#csp" data-view="csp" id="cspTab">Community Safety Partnerships</a>
   </nav>
 </header>
 
@@ -184,6 +188,10 @@ body[data-view="compare"] .only-compare{display:flex}
       <div class="field grow only-force" id="forceField">
         <label for="force" id="forceLabel">Police force</label>
         <select id="force"></select>
+      </div>
+      <div class="field grow only-csp" id="cspField">
+        <label for="csp">Community Safety Partnership</label>
+        <select id="csp"><option>Loading…</option></select>
       </div>
       <div class="field">
         <label for="from">From</label>
@@ -361,9 +369,9 @@ body[data-view="compare"] .only-compare{display:flex}
       <div class="head">
         <div><h2>Outcomes by crime type</h2>
           <p class="note">Shading shows the share of each crime type's crimes with that outcome.</p></div>
-        <div class="seg" id="matrixSeg" role="group" aria-label="Show values as">
+        <div class="seg matrixSeg" id="matrixSeg" role="group" aria-label="Show values as">
           <button data-mode="pct" aria-pressed="true">% of type</button>
-          <button data-mode="n" aria-pressed="false" id="matrixN">Count</button>
+          <button data-mode="n" aria-pressed="false" class="matrixN" id="matrixN">Count</button>
         </div>
       </div>
       <div class="scroll"><table class="matrix" id="f-matrix"></table></div>
@@ -374,6 +382,71 @@ body[data-view="compare"] .only-compare{display:flex}
       <p class="note" id="f-hmiNote"></p>
       <div class="scroll"><table id="f-hmiTable"></table></div>
     </section>
+  </div>
+
+  <!-- ===================== COMMUNITY SAFETY PARTNERSHIP ===================== -->
+  <div class="view" id="v-csp" hidden>
+    <div class="warn" id="p-warn" hidden></div>
+    <div id="p-body">
+    <div class="tiles" id="p-tiles"></div>
+    <section class="card">
+      <h2>Recorded crime per month</h2>
+      <p class="note" id="p-trendNote"></p>
+      <svg class="chart" id="p-trend" height="220" role="img" aria-label="Recorded crime per month for this Community Safety Partnership"></svg>
+    </section>
+    <section class="card">
+      <h2 id="p-indexTitle">Trend compared with the force</h2>
+      <p class="note">Monthly recorded crime as an index, where each series' average month = 100. Compares shape, not volume.</p>
+      <div class="legend" style="margin:0 0 6px">
+        <span class="key"><i style="background:var(--bar)"></i><span id="p-key">CSP</span></span>
+        <span class="key"><i style="background:var(--ref)"></i><span id="p-refKey">Force</span></span>
+      </div>
+      <svg class="chart" id="p-index" height="200" role="img" aria-label="Indexed trend: this partnership and its force"></svg>
+    </section>
+    <section class="card">
+      <h2>Crime by type</h2>
+      <p class="note" id="p-typeIntro"></p>
+      <svg class="chart" id="p-typeChart" role="img" aria-label="Crime types: share of recorded crime for this partnership and its force"></svg>
+      <p class="note" id="p-typeNote" style="margin-top:12px"></p>
+      <div class="scroll"><table id="p-types"></table></div>
+    </section>
+    <section class="card">
+      <h2 id="p-outTitle">Outcome profile compared with the force</h2>
+      <p class="note" id="p-outIntro"></p>
+      <svg class="chart" id="p-outChart" role="img" aria-label="Outcome groups: share of crimes for this partnership and its force"></svg>
+      <div class="scroll" style="margin-top:12px"><table id="p-groups"></table></div>
+      <details style="margin-top:10px"><summary class="note" style="cursor:pointer">Detailed outcome categories</summary>
+        <div class="scroll"><table id="p-outcomes"></table></div></details>
+    </section>
+    <section class="card" id="p-cmpCard">
+      <h2 id="p-cmpTitle">Compared with the other partnerships in the force</h2>
+      <p class="note" id="p-cmpNote"></p>
+      <div class="cmp-grid">
+        <div class="map-col"><svg class="chart map" id="p-map" role="img" aria-label="Map of the force area's Community Safety Partnerships, shaded by recorded crime"></svg></div>
+        <div>
+          <div class="legend" id="p-rankLegend" style="margin:0 0 8px"></div>
+          <svg class="chart" id="p-rank" role="img" aria-label="Community Safety Partnerships in this force ranked on recorded crime"></svg>
+        </div>
+      </div>
+      <div class="scroll" style="margin-top:14px"><table id="p-cspTable"></table></div>
+    </section>
+    <section class="card">
+      <div class="head">
+        <div><h2>Outcomes by crime type</h2>
+          <p class="note">Shading shows the share of each crime type's crimes with that outcome.</p></div>
+        <div class="seg matrixSeg" role="group" aria-label="Show values as">
+          <button data-mode="pct" aria-pressed="true">% of type</button>
+          <button data-mode="n" aria-pressed="false" class="matrixN">Count</button>
+        </div>
+      </div>
+      <div class="scroll"><table class="matrix" id="p-matrix"></table></div>
+      <div class="legend"><span>0%</span><span class="ramp ramp-el"></span><span>100% of crime type</span></div>
+    </section>
+    <section class="card" id="p-about">
+      <h2>About these figures</h2>
+      <div class="note" id="p-aboutBody"></div>
+    </section>
+    </div>
   </div>
 
   <footer id="footer"></footer>
@@ -411,7 +484,10 @@ function groupOf(o) {
 
 let DS = null, ALL_MONTHS = [];
 let catIds = [], asbIdx = -1, outGroup = [], forceById = new Map();
-const state = {view: 'national', force: null, from: null, to: null, cats: null, asb: false, matrix: 'pct', metric: 'volume', units: 'n', group: ''};
+const VIEWS = ['national', 'compare', 'force', 'csp'];
+const state = {view: 'national', csp: null, force: null, from: null, to: null, cats: null, asb: false, matrix: 'pct', metric: 'volume', units: 'n', group: ''};
+let REF = 'All forces';   // what a report is compared against: all forces, or a CSP's own force
+const refLow = () => REF === 'All forces' ? 'all forces' : REF;
 let POP = null, MAP = null, MSF = null, HMI = null;   // optional: ONS population (population.json) and force area shapes (forces_map.json)
 
 async function loadData() {
@@ -448,8 +524,9 @@ async function init() {
   if (MSF && MSF.groups[preset.group || store.get('pce.group')] && forceById.has(preset.group || store.get('pce.group'))) state.group = preset.group || store.get('pce.group');
   if (POP && (preset.units === 'rate' || (!preset.units && store.get('pce.units') === 'rate'))) state.units = 'rate';
   buildControls();
+  $('cspTab').hidden = cspOffline();
   const fromHash = location.hash.slice(1);
-  setView(['national', 'compare', 'force'].includes(fromHash) ? fromHash : (preset.view || 'national'), false);
+  setView(VIEWS.includes(fromHash) && !(fromHash === 'csp' && $('cspTab').hidden) ? fromHash : (preset.view || 'national'), false);
   setStatus('');
   const src = DS.sources || {};
   $('footer').innerHTML = `Source: data.police.uk. ${src.archive ? `Bulk archive to ${esc(mName(src.archive))}` : 'API'}` +
@@ -462,6 +539,7 @@ async function init() {
          : 'Population figures are not loaded, so only numbers are shown. ') +
     (MSF ? `Most similar forces: Home Office, Most Similar Forces (published ${esc(mName(MSF.published.slice(0, 7)))}), groups of the 7 force areas most similar on demographic, socio-economic and environmental indicators; the City of London and Northern Ireland are not included. ` : '') +
     (MAP ? 'Map boundaries: ONS Police Force Areas (December 2024) and Countries (December 2024). Contains OS data © Crown copyright and database right 2024. ' : '') +
+    (cspOffline() ? '' : 'Community Safety Partnerships: crimes placed by their LSOA with ONS lookups (LSOA 2021 to local authority to partnership, 2026); population from ONS local authority and LSOA estimates; boundaries ONS Community Safety Partnerships (December 2023). ') +
     `Contains public sector information licensed under the Open Government Licence v3.0.`;
 }
 
@@ -547,9 +625,9 @@ function buildControls() {
   };
   $('allTypes').onclick = () => { state.cats = new Set(catIds.filter(id => id !== ASB)); syncChips(); render(); };
   $('noTypes').onclick = () => { state.cats = new Set(); syncChips(); render(); };
-  document.querySelectorAll('#matrixSeg button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.matrixSeg button').forEach(b => b.onclick = () => {
     state.matrix = b.dataset.mode;
-    document.querySelectorAll('#matrixSeg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    document.querySelectorAll('.matrixSeg button').forEach(x => x.setAttribute('aria-pressed', x.dataset.mode === state.matrix));
     render();
   });
   document.querySelectorAll('#unitsSeg button').forEach(b => {
@@ -566,7 +644,7 @@ function buildControls() {
   } else $('groupField').hidden = true;
   syncUnits();
   document.querySelectorAll('nav.tabs a').forEach(a => a.onclick = e => { e.preventDefault(); setView(a.dataset.view, true); });
-  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['national','compare','force'].includes(h) && h !== state.view) setView(h, false); });
+  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== state.view) setView(h, false); });
   const steps = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7'];
   document.querySelectorAll('.ramp-el').forEach(el => el.innerHTML = steps.map(s => `<i style="background:var(${s})"></i>`).join(''));
   syncChips();
@@ -585,7 +663,7 @@ function buildMetrics() {
 }
 function syncUnits() {
   document.querySelectorAll('#unitsSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.units === state.units));
-  $('matrixN').textContent = RATE() ? 'Per 1,000 people' : 'Count';
+  document.querySelectorAll('.matrixN').forEach(b => b.textContent = RATE() ? 'Per 1,000 people' : 'Count');
   buildMetrics();
 }
 
@@ -593,7 +671,7 @@ function setView(v, push) {
   state.view = v;
   document.body.dataset.view = v;
   document.querySelectorAll('nav.tabs a').forEach(a => a.dataset.view === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  ['national', 'compare', 'force'].forEach(x => $('v-' + x).hidden = x !== v);
+  VIEWS.forEach(x => $('v-' + x).hidden = x !== v);
   if (push && location.hash !== '#' + v) { try { history.replaceState(null, '', '#' + v); } catch (e) { location.hash = v; } }
   render();
 }
@@ -663,9 +741,10 @@ function compute() {
 let R = null;
 function render() {
   if (!DS) return;
+  if (window.innerWidth > 900) document.documentElement.style.setProperty('--fh', document.querySelector('.filters').offsetHeight + 'px');
+  if (state.view === 'csp') return renderCspView();
   R = compute();
   R.forces.forEach((A, i) => A.pop = popAvg(i, R.months));
-  if (window.innerWidth > 900) document.documentElement.style.setProperty('--fh', document.querySelector('.filters').offsetHeight + 'px');
   const period = R.months.length > 1 ? `${mName(R.months[0])} – ${mName(R.months[R.months.length - 1])}` : mName(R.months[0]);
   const fname = DS.forces[forceById.get(state.force)].name;
   const withData = R.forces.filter(A => A.total || A.asb).length;
@@ -733,11 +812,17 @@ function lineIndexChart(svg, months, series) {   // series: [{vals, cls, name}]
   for (let t = lo; t <= hi + 1e-9; t += step) g += `<line class="grid" x1="${padL}" x2="${W - padR}" y1="${y(t)}" y2="${y(t)}"/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
   const every = Math.ceil(months.length / Math.max(1, Math.floor(iw / 58)));
   months.forEach((m, i) => { if (i % every === 0) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${mShort(m)}</text>`; });
+  const labs = [];
   for (const s of series.slice().reverse()) {
     g += `<path class="ln ${s.cls}" d="${linePath(s.vals, x, y)}"/>`;
     let li = s.vals.length - 1; while (li > 0 && s.vals[li] === null) li--;
-    if (s.vals[li] !== null) g += `<text class="lab" x="${x(li) + 8}" y="${y(s.vals[li]) + 4}">${esc(s.short || s.name)}</text>`;
+    const t = s.short || s.name;
+    if (s.vals[li] !== null) labs.push({x: x(li) + 8, y: y(s.vals[li]) + 4, t: t.length > 11 ? t.slice(0, 10).trim() + '…' : t});
   }
+  // End labels: keep at least 13px apart so close lines stay readable.
+  labs.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 13) labs[i].y = labs[i - 1].y + 13;
+  for (const l of labs) g += `<text class="lab" x="${l.x}" y="${Math.min(H - padB + 4, l.y)}">${esc(l.t)}</text>`;
   // hover columns
   const bw = months.length > 1 ? iw / (months.length - 1) : iw;
   months.forEach((m, i) => {
@@ -790,13 +875,13 @@ function typeTable(el, A, ref, showRef) {
   if (!rows.length) { el.innerHTML = `<tbody><tr><td class="empty">No crimes match these filters.</td></tr></tbody>`; return; }
   const max = rows[0][1], per = Math.max(1, R.months.length), rate = RATE();
   const rateCat = (X, c) => rateFor(X, F => F.byCat.get(c) || 0);
-  let h = `<thead><tr><th>Crime type</th><th>Crimes</th>` + (rate ? `<th>Per 1,000 people</th>` + (showRef ? `<th>All forces per 1,000</th>` : '') : `<th>Per month</th>`) + `<th>% of total</th>` +
-    (showRef ? `<th>All forces %</th><th>Difference</th>` : '') + `<th>Change</th><th class="barcell"></th></tr></thead><tbody>`;
+  let h = `<thead><tr><th>Crime type</th><th>Crimes</th>` + (rate ? `<th>Per 1,000 people</th>` + (showRef ? `<th>${esc(REF)} per 1,000</th>` : '') : `<th>Per month</th>`) + `<th>% of total</th>` +
+    (showRef ? `<th>${esc(REF)} %</th><th>Difference</th>` : '') + `<th>Change</th><th class="barcell"></th></tr></thead><tbody>`;
   for (const [c, n] of rows) {
     const share = pc(n, A.total), refShare = showRef ? pc(ref.byCat.get(c) || 0, ref.total) : 0;
     const curC = A === R.all ? (A.likeCatCur.get(c) || 0) : n;
     const p = A.prevCat.get(c) || 0, ch = R.prevAvailable && p && (A === R.all || A.change !== null) ? 100 * (curC - p) / p : null;
-    const tip = `<b>${esc(catName(c))}</b><br>${fmt(n)} crimes · ${share.toFixed(1)}% of total` + (showRef ? `<br>All forces: ${refShare.toFixed(1)}%` : '') +
+    const tip = `<b>${esc(catName(c))}</b><br>${fmt(n)} crimes · ${share.toFixed(1)}% of total` + (showRef ? `<br>${esc(REF)}: ${refShare.toFixed(1)}%` : '') +
       (ch !== null ? `<br>Same period a year earlier: ${fmt(p)}${A === R.all ? ' (forces with complete data)' : ''}` : '');
     h += `<tr data-tip="${esc(tip)}"><td>${esc(catName(c))}</td><td><b>${fmt(n)}</b></td>` +
       (rate ? `<td>${fmtRate(rateCat(A, c))}</td>` + (showRef ? `<td>${fmtRate(rateCat(ref, c))}</td>` : '') : `<td>${fmt(n / per)}</td>`) + `<td>${share.toFixed(1)}%</td>` +
@@ -816,9 +901,9 @@ function groupTable(el, A, ref) {
   const max = Math.max(...rows.map(x => x.n)), rate = RATE();
   const rg = (X, g) => rateFor(X, F => F.groups.get(g) || 0, true);
   const rateCols = (g, tot) => !rate ? '' : `<td>${fmtRate(tot ? rateFor(A, F => F.outTotal, true) : rg(A, g))}</td>` + (ref ? `<td>${fmtRate(tot ? rateFor(ref, F => F.outTotal, true) : rg(ref, g))}</td>` : '');
-  let h = `<thead><tr><th>Outcome group</th><th>Crimes</th>` + (rate ? `<th>Per 1,000 people</th>` + (ref ? `<th>All forces per 1,000</th>` : '') : '') + `<th>%</th>` + (ref ? `<th>All forces %</th><th>Difference</th><th class="barcell">Below ← → Above all forces</th>` : `<th class="barcell"></th>`) + `</tr></thead><tbody>`;
+  let h = `<thead><tr><th>Outcome group</th><th>Crimes</th>` + (rate ? `<th>Per 1,000 people</th>` + (ref ? `<th>${esc(REF)} per 1,000</th>` : '') : '') + `<th>%</th>` + (ref ? `<th>${esc(REF)} %</th><th>Difference</th><th class="barcell">Below ← → Above ${esc(refLow())}</th>` : `<th class="barcell"></th>`) + `</tr></thead><tbody>`;
   for (const x of rows) {
-    const tip = `<b>${esc(x.g.name)}</b><br>${fmt(x.n)} crimes · ${x.r.toFixed(1)}%` + (ref ? `<br>All forces: ${x.ref.toFixed(1)}%` : '');
+    const tip = `<b>${esc(x.g.name)}</b><br>${fmt(x.n)} crimes · ${x.r.toFixed(1)}%` + (ref ? `<br>${esc(REF)}: ${x.ref.toFixed(1)}%` : '');
     h += `<tr data-tip="${esc(tip)}"><td>${esc(x.g.name)}</td><td>${fmt(x.n)}</td>${rateCols(x.g.id)}<td>${x.r.toFixed(1)}%</td>`;
     if (ref) {
       const d = x.r - x.ref, w = 50 * Math.abs(d) / maxD;
@@ -835,7 +920,7 @@ function outcomeTable(el, A, ref) {
   const rows = sortDesc(A.out);
   if (!rows.length) { el.innerHTML = ''; return; }
   const rate = RATE();
-  el.innerHTML = `<thead><tr><th>Outcome</th><th>Group</th><th>Crimes</th>${rate ? '<th>Per 1,000 people</th>' : ''}<th>%</th>${ref ? '<th>All forces %</th>' : ''}</tr></thead><tbody>` +
+  el.innerHTML = `<thead><tr><th>Outcome</th><th>Group</th><th>Crimes</th>${rate ? '<th>Per 1,000 people</th>' : ''}<th>%</th>${ref ? `<th>${esc(REF)} %</th>` : ''}</tr></thead><tbody>` +
     rows.map(([o, n]) => `<tr><td>${esc(outName(o))}</td><td style="text-align:left;color:var(--muted)">${esc(groupName(outGroup[o]))}</td><td>${fmt(n)}</td>` +
       (rate ? `<td>${fmtRate(rateFor(A, F => F.out.get(o) || 0, true))}</td>` : '') + `<td>${pcs(n, A.outTotal)}</td>` +
       (ref ? `<td>${pcs(ref.out.get(o) || 0, ref.outTotal)}</td>` : '') + `</tr>`).join('') + '</tbody>';
@@ -1125,6 +1210,7 @@ function renderMap(valid, metric, label, inGroup = null, hiIdx = -1) {
 }
 
 function shortName(n) { return n.replace(/ (Constabulary|Police Service|Police)$/,'').replace(/^Police Service of /, ''); }
+const openUnit = id => state.view === 'csp' ? (id !== state.csp && openCsp(id)) : (id !== state.force && openForce(id));
 function openForce(id) { state.force = id; $('force').value = id; store.set('pce.force', id); setView('force', true); scrollTo({top: 0}); }
 
 function renderMultiples(inGroup = null, hiIdx = -1) {
@@ -1209,6 +1295,8 @@ function renderForce() {
   renderForceMsf(fi);
   renderHmi(fi);
 }
+// Shorten a label to roughly fit a width in pixels (about 7.4px a character at 12px, allowing for bold).
+const fitName = (t, w) => { const n = Math.floor(w / 7.4); return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; };
 // Simple ranked horizontal bars (largest first), one force picked out, optional reference line.
 function rankBars(svg, rows, hiIdx, fmtV, refV, tipExtra = () => '', unit = '') {
   const W = svg.clientWidth || 800, rowH = 22, padT = 6, padB = 22, nameW = Math.min(200, Math.max(110, W * 0.28)), valW = 64;
@@ -1224,11 +1312,11 @@ function rankBars(svg, rows, hiIdx, fmtV, refV, tipExtra = () => '', unit = '') 
     const bar = `M${a},${y + 4} H${b - rr} Q${b},${y + 4} ${b},${y + 4 + rr} V${y + rowH - 4 - rr} Q${b},${y + rowH - 4} ${b - rr},${y + rowH - 4} H${a} Z`;
     const tip = `<b>${esc(DS.forces[r.i].name)}</b><br>${fmtV(r.v)}${unit}<br>Rank ${k + 1} of ${rows.length}${tipExtra(r)}`;
     g += `<g class="r" data-tip="${esc(tip)}" data-force="${esc(DS.forces[r.i].id)}" style="cursor:pointer"><rect class="hit" x="0" y="${y}" width="${W}" height="${rowH}"/>` +
-      `<text class="lab${hi ? ' hi' : ''}" x="${nameW}" y="${y + 15}" text-anchor="end">${esc(shortName(DS.forces[r.i].name))}${r.A.incomplete.length ? ' *' : ''}</text>` +
+      `<text class="lab${hi ? ' hi' : ''}" x="${nameW}" y="${y + 15}" text-anchor="end">${esc(fitName(shortName(DS.forces[r.i].name), nameW))}${r.A.incomplete.length ? ' *' : ''}</text>` +
       `<path class="b${hi ? ' hi' : ''}" d="${bar}"/><text class="lab${hi ? ' hi' : ''}" x="${b + 6}" y="${y + 15}">${fmtV(r.v)}</text></g>`;
   });
   svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g;
-  svg.onclick = e => { const el = e.target.closest('[data-force]'); if (el && el.dataset.force !== state.force) openForce(el.dataset.force); };
+  svg.onclick = e => { const el = e.target.closest('[data-force]'); if (el) openUnit(el.dataset.force); };
 }
 
 // Force report: the force against its Home Office most similar forces.
@@ -1300,6 +1388,240 @@ function renderHmi(fi) {
   rows.push([`HMICFRS reports on ${shortName(f.name)}`, link(search, `Search HMICFRS for ${f.name}`)]);
   $('f-hmiTable').innerHTML = `<thead><tr><th>Item</th><th>Detail</th></tr></thead><tbody>` +
     rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('') + '</tbody>';
+}
+
+// ------------------------------------------------------------ Community Safety Partnerships
+// csps.json (build_csp.py): CSP names, forces, local authorities, population and map shapes.
+// csp_data.json (build_from_archive.py --csp-out): the same format as data.json with CSPs in place of forces.
+// Loaded on first use. A CSP report runs the force report's code on a dataset of the CSPs in one
+// force, so "all" in that dataset is the force (as the sum of its CSPs).
+let CSPM = null, CSPD = null, cspLoading = null, REF_FULL = '';   // REF_FULL: the force's full name while a CSP report renders
+const cspSubs = new Map();
+const cspMeta = id => CSPM && CSPM.csps.find(c => c.id === id);
+const hasCspEmbed = () => !!document.getElementById('embedded-csp');
+const cspOffline = () => !!document.getElementById('embedded-data') && !hasCspEmbed();   // saved report without CSP data
+
+function loadCsp() {
+  if (!cspLoading) cspLoading = (async () => {
+    const [m, d] = await Promise.all([loadAux('csps.json', 'embedded-cspmeta'), loadAux('csp_data.json', 'embedded-csp')]);
+    if (!m || !d) return false;
+    CSPM = m; prepCsp(d); buildCspControls(); return true;
+  })();
+  return cspLoading;
+}
+function prepCsp(raw) {
+  // Put the CSP rows in data.json's category, outcome and month order so the shared code applies.
+  const cMap = raw.categories.map(c => catIds.indexOf(c.id));
+  const oIdx = new Map(DS.outcomes.map((o, i) => [o, i])), oMap = raw.outcomes.map(o => oIdx.has(o) ? oIdx.get(o) : -1);
+  const mIdx = new Map(DS.months.map((m, i) => [m, i])), mMap = raw.months.map(m => mIdx.has(m) ? mIdx.get(m) : -1);
+  const rowsBy = new Map();
+  for (const [f, m, c, o, n] of raw.rows) {
+    const mm = mMap[m], cc = cMap[c], oo = oMap[o];
+    if (mm < 0 || cc < 0 || oo < 0) continue;
+    const id = raw.forces[f].id;
+    if (!rowsBy.has(id)) rowsBy.set(id, []);
+    rowsBy.get(id).push([mm, cc, oo, n]);
+  }
+  CSPD = {rowsBy, months: new Set(raw.months), sources: raw.sources || {}, generated: raw.generated};
+}
+const cspForces = () => CSPM ? [...new Set(CSPM.csps.map(c => c.force))].filter(f => forceById.has(f)) : [];
+function buildCspControls() {
+  const forces = cspForces().sort((a, b) => fname0(a).localeCompare(fname0(b)));
+  $('csp').innerHTML = forces.map(f => `<optgroup label="${esc(shortName(fname0(f)))}">` +
+    CSPM.csps.filter(c => c.force === f).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('') + '</optgroup>').join('');
+  const preset = (window.REPORT_PRESET || {}).csp, saved = store.get('pce.csp');
+  const ok = id => { const c = cspMeta(id); return c && forceById.has(c.force); };
+  state.csp = ok(preset) ? preset : ok(saved) ? saved
+    : (CSPM.csps.find(c => c.force === state.force) || CSPM.csps.find(c => ok(c.id))).id;
+  $('csp').value = state.csp;
+  $('csp').onchange = e => { state.csp = e.target.value; store.set('pce.csp', state.csp); render(); };
+}
+function openCsp(id) { state.csp = id; $('csp').value = id; store.set('pce.csp', id); render(); scrollTo({top: 0}); }
+
+function cspSub(force) {
+  if (cspSubs.has(force)) return cspSubs.get(force);
+  const units = CSPM.csps.filter(c => c.force === force).sort((a, b) => a.name.localeCompare(b.name));
+  const rows = [];
+  units.forEach((u, k) => { for (const [m, c, o, n] of CSPD.rowsBy.get(u.id) || []) rows.push([k, m, c, o, n]); });
+  const sub = {forces: units.map(u => ({id: u.id, name: u.name})), months: DS.months, categories: DS.categories, outcomes: DS.outcomes, rows};
+  cspSubs.set(force, sub);
+  return sub;
+}
+
+// Run fn with the CSPs of one force in place of the forces.
+function withCsp(force, fn) {
+  const save = {DS, forceById, INCOMPLETE, NO_OUTCOMES, POP}, ffi = forceById.get(force);
+  // A CSP month is incomplete when its force's month is, or when the month is not in the CSP data.
+  const inc = new Set([...INCOMPLETE[ffi], ...DS.months.filter(m => !CSPD.months.has(m))]);
+  const sub = cspSub(force);
+  DS = sub; forceById = new Map(sub.forces.map((f, i) => [f.id, i]));
+  INCOMPLETE = sub.forces.map(() => inc); NO_OUTCOMES = sub.forces.map(() => save.NO_OUTCOMES[ffi]);
+  POP = CSPM.population ? {years: CSPM.population} : null; REF = force === 'metropolitan' ? 'Metropolitan Police' : shortName(save.DS.forces[ffi].name); REF_FULL = save.DS.forces[ffi].name;
+  try { return fn(); }
+  finally { ({DS, forceById, INCOMPLETE, NO_OUTCOMES, POP} = save); REF = 'All forces'; }
+}
+
+function cspPeriod() { return R.months.length > 1 ? `${mName(R.months[0])} – ${mName(R.months[R.months.length - 1])}` : mName(R.months[0]); }
+function renderCspView() {
+  const msg = t => { $('p-body').hidden = true; $('p-warn').hidden = false; $('p-warn').innerHTML = t; };
+  if (!CSPD) {
+    $('subtitle').textContent = 'Community Safety Partnerships';
+    if (cspOffline()) return msg('Community Safety Partnership figures are not included in this saved report. Open the online explorer, or save a report for a partnership with <code>police_query.py report --csp</code>.');
+    msg('Loading Community Safety Partnership data…');
+    loadCsp().then(ok => { if (ok) render(); else msg('Could not load the Community Safety Partnership data (csps.json and csp_data.json). Reload the page to try again.'); });
+    return;
+  }
+  const u = cspMeta(state.csp);
+  $('p-body').hidden = false;
+  withCsp(u.force, () => {
+    R = compute();
+    R.forces.forEach((A, i) => A.pop = popAvg(i, R.months));
+    $('subtitle').textContent = `${u.name} Community Safety Partnership · ${REF} · ${cspPeriod()} · ${R.months.length} month${R.months.length > 1 ? 's' : ''}`;
+    if (!state.cats.size && !state.asb) setStatus('No crime types selected. Choose at least one under Crime types.', true); else setStatus('');
+    renderCsp(forceById.get(u.id), u);
+  });
+}
+
+const nth = (k, w) => k === 1 ? w : `${ordinal(k)} ${w}`;
+function renderCsp(ci, u) {
+  const A = R.forces[ci], all = R.all, per = Math.max(1, R.months.length), n = DS.forces.length;
+  const name = u.name, force = REF, rate = RATE();
+  const ranked = R.forces.map((x, i) => [i, x.total]).sort((a, b) => b[1] - a[1]);
+  const cmp = g => { const d = groupRate(A, g) - groupRate(all, g); return `${d > 0 ? '+' : ''}${d.toFixed(1)} pts vs ${force}`; };
+  const fRate = rateFor(A, F => F.total);
+  const rateRanked = rate ? R.forces.map((x, i) => [i, rateFor(x, F => F.total)]).filter(r => r[1] !== null && R.forces[r[0]].total).sort((a, b) => b[1] - a[1]) : [];
+  const of = n > 1 ? ` of ${n} in ${force}` : ` (the only partnership in ${force})`;
+  $('p-tiles').innerHTML = [
+    rate ? tile('Recorded crime per 1,000 people', fmtRate(fRate), `${fmt(A.total)} crimes · ${n > 1 ? nth(rateRanked.findIndex(r => r[0] === ci) + 1, 'highest') + of + ' · ' : ''}${force} ${fmtRate(rateAll(F => F.total))}`)
+      : tile('Recorded crime', fmt(A.total), `avg ${fmt(A.total / per)} per month${n > 1 ? ' · ' + nth(ranked.findIndex(r => r[0] === ci) + 1, 'largest') + of : ''}`),
+    tile('Change on a year earlier', A.change === null ? 'n/a' : chg(A.change),
+      A.change === null ? 'year-earlier months not in data' : all.change === null ? '' : `${force} ${(all.change > 0 ? '+' : '') + all.change.toFixed(1)}%`),
+    tile(rate ? 'Anti-social behaviour per 1,000 people' : 'Anti-social behaviour', rate ? fmtRate(rateFor(A, F => F.asb)) : fmt(A.asb),
+      rate ? `${fmt(A.asb)} incidents · ${force} ${fmtRate(rateAll(F => F.asb))}` : state.asb ? 'incidents, included above' : 'incidents, not counted above'),
+    tile('Charged or court outcome', pcs(A.groups.get('court') || 0, A.outTotal), cmp('court')),
+    tile('No suspect identified', pcs(A.groups.get('nosus') || 0, A.outTotal), cmp('nosus')),
+    tile('Unable to prosecute', pcs(A.groups.get('unable') || 0, A.outTotal), cmp('unable')),
+  ].join('');
+  const incSet = new Set(A.incomplete);
+  $('p-warn').hidden = !A.incomplete.length && !A.incompletePrev.length;
+  $('p-warn').innerHTML = !A.incomplete.length && !A.incompletePrev.length ? '' : `<b>Incomplete data for ${esc(force)}:</b> ` +
+    (A.incomplete.length ? `${esc(fmtMonths(A.incomplete))} ${A.incomplete.length > 1 ? 'are' : 'is'} missing or partial for the force in the source data, so totals are understated. ` : '') +
+    (A.incompletePrev.length ? `The same period a year earlier has gaps (${esc(fmtMonths(A.incompletePrev))}), so change figures are not shown.` : (A.incomplete.length ? 'Change figures are not shown.' : ''));
+  // Monthly trend
+  const vals = R.months.map(m => A.byMonth.get(m) || 0);
+  const shown = rate && A.pop ? R.months.map(m => 1000 * (A.byMonth.get(m) || 0) / popOf(ci, m.slice(0, 4))) : vals;
+  barChart($('p-trend'), R.months, shown, rate && A.pop ? 'crimes per 1,000 people' : 'crimes', incSet, m => incSet.has(m) ? '<br>Incomplete month for the force in the source data' : '', rate && A.pop ? fmtRate : fmt);
+  $('p-trendNote').textContent = `Selected crime types${state.asb ? ', including ASB' : ''}. ` + (rate && A.pop
+    ? `Per 1,000 people (ONS mid-year estimate ${fmtPop(A.pop)}). Average ${fmtRate(sum(shown) / per)} per month.`
+    : `Average ${fmt(sum(vals) / per)} per month.`);
+  // Index against the force
+  $('p-indexTitle').textContent = `Trend compared with ${force}`;
+  $('p-key').textContent = name; $('p-refKey').textContent = `${force} (all partnerships)`;
+  if (R.months.length > 1) {
+    const allVals = R.months.map(m => all.byMonth.get(m) || 0);
+    lineIndexChart($('p-index'), R.months, [
+      {vals: indexSeries(vals, R.months.map(m => incSet.has(m))), raw: vals, cls: '', name, short: name},
+      {vals: indexSeries(allVals, R.months.map(m => incSet.has(m))), raw: allVals, cls: 'ref', name: force}]);
+  } else { $('p-index').innerHTML = `<text x="10" y="30">Choose two or more months to compare trends.</text>`; }
+  // Crime types
+  $('p-typeIntro').textContent = `Each crime type's share of ${name}'s recorded crime, against its share across ${force}.`;
+  $('p-typeNote').textContent = `Share of this partnership's recorded crime by type, against the share across ${force}. ` + changeNote();
+  typeTable($('p-types'), A, all, true);
+  const tRows = sortDesc(A.byCat);
+  if (tRows.length) pairedBars($('p-typeChart'), tRows.map(([c, n]) => ({name: catName(c), n, a: pc(n, A.total), b: pc(all.byCat.get(c) || 0, all.total)})), name, force);
+  else emptyChart($('p-typeChart'), 'No crimes match these filters.');
+  // Outcomes
+  $('p-outTitle').textContent = `Outcome profile compared with ${force}`;
+  $('p-outIntro').textContent = `Share of crimes in each outcome group, this partnership against ${force}. The table gives the difference in percentage points.`;
+  groupTable($('p-groups'), A, all);
+  if (A.outTotal && !A.noOutcomes) pairedBars($('p-outChart'), GROUPS.map(g => ({name: g.name, a: groupRate(A, g.id), b: groupRate(all, g.id)})), name, force);
+  else emptyChart($('p-outChart'), 'No outcomes for this selection.');
+  outcomeTable($('p-outcomes'), A, all);
+  matrix($('p-matrix'), A, false, state.matrix);
+  renderCspCompare(ci, u);
+  renderCspAbout(u);
+}
+
+// The partnership against the other partnerships in its force: map, ranking and table.
+function renderCspCompare(ci, u) {
+  const rate = RATE(), force = REF, n = DS.forces.length;
+  const crimeV = X => rate ? rateFor(X, F => F.total) : X.total;
+  const fmtC = v => rate ? fmtRate(v) : fmt(v);
+  const label = rate ? 'Recorded crime per 1,000 people' : 'Recorded crime';
+  const refV = rate ? rateAll(F => F.total) : R.all.total / Math.max(1, n);
+  $('p-cmpTitle').textContent = n > 1 ? `Compared with the other partnerships in ${force}` : `${force}'s partnership`;
+  $('p-cmpNote').textContent = (n > 1 ? `${force} has ${n} Community Safety Partnerships. ` : `${u.name} is the only partnership in ${force}. `) +
+    (rate ? 'Recorded crime per 1,000 people. ' : 'Recorded crime as numbers, which reflect population; switch to Per 1,000 people for a fair comparison. ') +
+    'Select a partnership on the map or chart to open its report.';
+  const rows = R.forces.map((X, i) => ({i, A: X, v: crimeV(X)})).filter(r => r.v !== null && r.A.total > 0).sort((a, b) => b.v - a.v);
+  $('p-rankLegend').innerHTML = `<span class="key" style="color:var(--text)">${label}</span><span class="key"><i class="sq" style="background:var(--bar-hi)"></i>${esc(u.name)}</span>` +
+    (n > 1 ? `<span class="key"><i class="sq" style="background:var(--bar)"></i>Other partnerships</span><span class="key"><i style="background:var(--text);height:2px"></i>${rate ? esc(force) + ' overall' : 'Average partnership'}: ${fmtC(refV)}</span>` : '');
+  const sumPop = X => X.pop ? `<br>${fmt(X.total)} crimes · population ${fmtPop(X.pop)}` : '';
+  if (rows.length) rankBars($('p-rank'), rows, ci, fmtC, n > 1 ? refV : null, r => rate ? sumPop(r.A) : '', rate ? ' per 1,000 people' : ' crimes');
+  else emptyChart($('p-rank'), 'No crimes match these filters.');
+  renderCspMap(rows, ci, label, fmtC);
+  // Table
+  const gr = (X, g) => X.outTotal ? groupRate(X, g).toFixed(1) + '%' : 'n/a';
+  let h = `<thead><tr><th>Partnership</th><th>Population</th><th>${label}</th><th>Change on a year earlier (%)</th><th>Charged or court outcome (%)</th><th>No suspect identified (%)</th><th>Unable to prosecute (%)</th></tr></thead><tbody>`;
+  const order = R.forces.map((X, i) => i).sort((a, b) => (crimeV(R.forces[b]) ?? -1) - (crimeV(R.forces[a]) ?? -1));
+  for (const i of order) {
+    const X = R.forces[i];
+    h += `<tr${i === ci ? ' class="hi"' : ''}><td>${esc(DS.forces[i].name)}</td><td>${X.pop ? fmt(X.pop) : 'n/a'}</td><td>${X.total ? fmtC(crimeV(X)) : '0'}</td><td>${chg(X.change)}</td>` +
+      `<td>${gr(X, 'court')}</td><td>${gr(X, 'nosus')}</td><td>${gr(X, 'unable')}</td></tr>`;
+  }
+  h += `<tr class="total"><td>${esc(force)} (all partnerships)</td><td>${fmt(popAll())}</td><td>${rate ? fmtRate(rateAll(F => F.total)) : fmt(R.all.total)}</td><td>${chg(R.all.change)}</td>` +
+    ['court', 'nosus', 'unable'].map(g => `<td>${gr(R.all, g)}</td>`).join('') + '</tr></tbody>';
+  $('p-cspTable').innerHTML = h;
+}
+
+function renderCspMap(rows, ci, label, fmtC) {
+  const svg = $('p-map'), md = CSPM.maps && CSPM.maps[cspMeta(DS.forces[ci].id).force];
+  svg.closest('.map-col').hidden = !md; if (!md) return;
+  const W = svg.clientWidth || 360, k = md.w / W, fs = 11 * k;
+  const byId = new Map(rows.map((r, n) => [DS.forces[r.i].id, {r, rank: n + 1}]));
+  const cl = mapClasses(rows.map(r => r.v), 'volume');
+  const fillOf = v => `var(${cl.fills[cl.breaks.filter(b => v >= b).length]})`;
+  const short = v => RATE() ? fmtRate(v) : fmtAxis(Math.round(v));
+  let g = `<g style="stroke-width:${0.8 * k}">`, top = '';
+  for (const [id, d] of Object.entries(md.areas)) {
+    const e = byId.get(id), i = forceById.get(id), nm = i !== undefined ? DS.forces[i].name : id, hi = i === ci;
+    const tip = e ? `<b>${esc(nm)}</b><br>${esc(label)}: ${fmtC(e.r.v)}<br>Rank ${e.rank} of ${rows.length}` + (RATE() && e.r.A.pop ? `<br>${fmt(e.r.A.total)} crimes · population ${fmtPop(e.r.A.pop)}` : '')
+      : `<b>${esc(nm)}</b><br>No crimes for this selection`;
+    const p = `<path class="area${e ? '' : ' nd'}" d="${d}"${e ? ` style="fill:${fillOf(e.r.v)}${hi ? `;stroke:var(--text);stroke-width:${2.2 * k}` : ''}"` : ''} data-tip="${esc(tip)}" data-force="${esc(id)}"/>`;
+    if (hi) top = p; else g += p;
+  }
+  g += top + '</g>';
+  // Legend inside the SVG, so it travels with exported images.
+  const y0 = md.h + 10 * k, rampW = md.w * 0.62, nb = cl.fills.length, sw = rampW / nb, rh = 10 * k;
+  g += `<text class="lab" x="0" y="${y0 + fs}" style="font-size:${fs}px">${esc(label)}, low to high</text>`;
+  cl.fills.forEach((f, i) => g += `<rect x="${i * sw}" y="${y0 + fs + 6 * k}" width="${sw - 1.5 * k}" height="${rh}" style="fill:var(${f})"/>`);
+  const ty = y0 + fs + 6 * k + rh + fs + 3 * k;
+  const ticks = cl.min === undefined ? [] : nb === 1 ? [[0, short(cl.min)]] : [[0, short(cl.min)], ...cl.breaks.map((b, i) => [(i + 1) * sw, short(b)]), [rampW, short(cl.max)]];
+  ticks.forEach(([x, t], i) => g += `<text x="${x}" y="${ty}" text-anchor="${i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}" style="font-size:${fs}px">${esc(t)}</text>`);
+  g += `<text x="0" y="${ty + fs + 5 * k}" style="font-size:${fs}px">Outlined: ${esc(DS.forces[ci].name)}</text>`;
+  const H = ty + fs + 9 * k;
+  svg.setAttribute('viewBox', `0 0 ${md.w} ${H}`); svg.setAttribute('height', H / k); svg.innerHTML = g;
+  svg.onclick = e => { const el = e.target.closest('[data-force]'); if (el) openUnit(el.dataset.force); };
+}
+
+function renderCspAbout(u) {
+  const cov = (CSPD.sources.csp_coverage || {})[u.force], arch = CSPD.sources.archive_months;
+  const shared = l => CSPM.csps.filter(c => c.lads.includes(l)).length > 1;
+  const sharedLad = u.lads.some(shared);
+  const named = [...u.lads.filter(l => !shared(l)), ...u.lads.filter(shared).map(l => `part of ${l}`)];
+  const lads = u.lads.length > 1 ? `the council areas of ${andList(named)}` : `the ${u.lads[0]} council area`;
+  const items = [
+    sharedLad && u.lads.length === 1 ? `${esc(u.name)} Community Safety Partnership covers the former ${esc(u.name)} district, which is now part of ${esc(u.lads[0])}. That council area holds more than one partnership, each following a former district boundary. It is policed by ${esc(REF_FULL)}.`
+      : `${esc(u.name)} Community Safety Partnership covers ${esc(lads)}. It is policed by ${esc(REF_FULL)}.`,
+    `Each crime on data.police.uk gives the small area (LSOA) where it happened. Crimes are placed in a partnership with the ONS lookups of LSOAs to local authorities and partnerships` +
+      (sharedLad ? '; LSOAs in council areas that hold more than one partnership are placed by the partnership boundary that contains their mapped crime locations.' : '.'),
+    cov ? `Across the archive${arch ? ` (${esc(mName(arch[0]))} to ${esc(mName(arch[1]))})` : ''}, ${pcs(cov.placed, cov.crimes)} of crimes recorded by ${esc(REF)} are placed in a partnership. ` +
+      `${pcs(cov.no_location, cov.crimes)} have no location, and ${pcs(cov.other_force_area, cov.crimes)} are located outside ${esc(REF)}'s area; neither is counted here. So the ${esc(REF)} figures on this page, the sum of its partnerships, are a little below the force report.` : '',
+    `Anti-social behaviour incidents are placed the same way. Outcomes are each crime's latest status when the data was published.`,
+    CSPM.population ? `Population: ONS mid-year estimates for local authorities, added up to partnerships` + (sharedLad ? ', with council areas that hold more than one partnership split by the ONS small-area (LSOA) estimates' : '') + '.' : '',
+  ].filter(Boolean);
+  $('p-aboutBody').innerHTML = `<ul>${items.map(t => `<li>${t}</li>`).join('')}</ul><button class="btn" id="p-forceBtn">Open the ${esc(REF)} force report</button>`;
+  $('p-forceBtn').onclick = () => openForce(u.force);
 }
 
 function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
@@ -1438,16 +1760,19 @@ async function buildModel() {
   const view = $('v-' + state.view);
   const fname = DS.forces[forceById.get(state.force)].name;
   const period = R.months.length > 1 ? `${mName(R.months[0])} to ${mName(R.months[R.months.length - 1])}` : mName(R.months[0]);
-  const titles = {national: 'Recorded crime and outcomes: all forces', compare: 'Comparison of police forces', force: `${fname}: recorded crime and outcomes`};
+  const cu = state.view === 'csp' && CSPM ? cspMeta(state.csp) : null;
+  const titles = {national: 'Recorded crime and outcomes: all forces', compare: 'Comparison of police forces', force: `${fname}: recorded crime and outcomes`,
+    csp: cu ? `${cu.name} Community Safety Partnership: recorded crime and outcomes` : 'Community Safety Partnership'};
   const allCats = catIds.filter(id => id !== ASB);
   const filters = [['Period', `${period} (${R.months.length} month${R.months.length > 1 ? 's' : ''})`]];
   if (state.view === 'force') filters.push(['Force', fname]);
+  if (cu) filters.push(['Community Safety Partnership', `${cu.name} (${fname0(cu.force)})`]);
   if (state.view === 'compare') { if (msfGroup()) filters.push(['Compared', `${fname0(state.group)} and its 7 most similar forces (Home Office Most Similar Forces)`]); filters.push(['Measure', $('metric').selectedOptions[0].textContent]); }
   filters.push(['Figures shown as', RATE() ? 'Per 1,000 people (ONS mid-year population estimates)' : 'Numbers']);
   filters.push(['Crime types', state.cats.size === allCats.length ? 'All' : state.cats.size ? DS.categories.filter(c => state.cats.has(c.id)).map(c => c.name).join(', ') : 'None']);
   filters.push(['Anti-social behaviour', state.asb ? 'Counted as crime' : 'Excluded (reported separately)']);
   const model = {title: titles[state.view], filters, tiles: [], notes: [], blocks: [], footer: clean($('footer').textContent),
-    slug: [state.view === 'force' ? state.force : state.view === 'compare' ? 'force-comparison' : 'all-forces', state.from, 'to', state.to].join('_')};
+    slug: [state.view === 'force' ? state.force : cu ? cu.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-csp' : state.view === 'compare' ? 'force-comparison' : 'all-forces', state.from, 'to', state.to].join('_')};
   view.querySelectorAll('.tile').forEach(t => model.tiles.push([clean(t.querySelector('.k').textContent), clean(t.querySelector('.v').textContent).replace(/[▲▼■]\s*/, ''), clean(t.querySelector('.d').textContent)]));
   view.querySelectorAll('.warn').forEach(w => { if (!w.hidden && clean(w.textContent)) model.notes.push(clean(w.textContent)); });
   for (const card of view.querySelectorAll('section.card')) {

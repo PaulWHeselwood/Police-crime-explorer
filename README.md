@@ -6,7 +6,7 @@ for every police force from [data.police.uk](https://data.police.uk/) (bulk arch
 ## Police Crime Explorer (all forces)
 
 `web/explorer.html` with `web/data.json` covers every force that publishes to police.uk
-(November 2023 to October 2026, 17.8 million records). It has three report pages:
+(November 2023 to October 2026, 17.8 million records). It has four report pages:
 
 * **All forces:** totals, the monthly trend, crime by type with year-on-year change, outcome groups, and outcomes by crime type.
 * **Compare forces:** a map of police force areas shaded low to high on a chosen measure, next to
@@ -17,6 +17,10 @@ for every police force from [data.police.uk](https://data.police.uk/) (bulk arch
 * **Force report:** one force against all forces: crime mix, outcome profile, indexed trend,
   and the full outcome breakdown, plus a comparison with its Home Office most similar forces
   (ranking, outcome profile against the 7 combined, and a summary table).
+* **Community Safety Partnerships:** the force report for one of the 304 Community Safety
+  Partnerships (CSPs) in England and Wales that have data. It compares the partnership with its force:
+  crime mix, outcome profile, indexed trend and outcomes by crime type. A map and ranking show the
+  force's other partnerships. Select one to open its report.
 
 Filters for date range, crime types and anti-social behaviour apply to every page. **Show figures as**
 switches every page between numbers and rates **per 1,000 people**.
@@ -52,6 +56,38 @@ City of London and Northern Ireland have none. Run it again when the Home Office
 python3 build_msf.py --out docs && cp docs/msf.json web/
 ```
 
+### Community Safety Partnerships
+
+A CSP is made up of whole local authority districts and sits inside one police force area. Each
+crime on police.uk carries the 2021 LSOA (small area) it happened in, so crimes are placed in CSPs
+with ONS lookups (LSOA → local authority → CSP). Two steps build the data:
+
+```bash
+python3 build_csp.py --out docs --archive archive.zip     # lookups, population, maps (after an ONS release)
+python3 build_from_archive.py archive.zip --out docs/data.json --csp-out docs/csp_data.json
+cp docs/csps.json docs/csp_data.json web/
+```
+
+* `build_csp.py` writes `csp_lookup.json` (each LSOA's CSP) and `docs/csps.json` (names, forces,
+  local authorities, mid-year population and a map of each force's CSPs). Population is the ONS
+  local authority estimates added up to CSPs.
+* Seven unitary councils (Cumberland, Westmorland and Furness, Buckinghamshire, North and West
+  Northamptonshire, Bournemouth, Christchurch and Poole, and East Suffolk) hold more than one CSP. Those
+  CSPs still follow the former district boundaries, and ONS has no LSOA lookup to them. Their 1,481
+  LSOAs are placed by the CSP boundary that holds the average mapped location of each LSOA's
+  crimes in the archive. Each council's population is split using the ONS LSOA estimates.
+* A crime counts for a CSP only when the CSP is in the recording force's own area. Across the archive,
+  97.9% of crimes recorded by the 42 forces with CSPs are placed. 1.7% have no location, and 0.4% are
+  located in another force's area.
+  So a force's total on the partnership page (the sum of its CSPs) is a little below its force report.
+  Each partnership page states its force's figures.
+* Northern Ireland has no CSPs, and British Transport Police and Greater Manchester Police are not
+  covered. `csp_data.json` is about 10 MB (about 2 MB compressed), so the page loads it only when
+  you open the tab.
+
+`python3 police_query.py report --csp Norwich --out norwich.html` saves a partnership report. It
+includes the other CSPs in the same force, for the comparisons.
+
 ### HMICFRS performance levels
 
 The force report ends with a section linking to HMICFRS's
@@ -65,6 +101,7 @@ python3 police_query.py serve                                   # open the explo
 python3 police_query.py report --force norfolk --from 2026-01 --to 2026-03 --out norfolk.html
 python3 police_query.py report --from 2025-11 --to 2026-10 --out all_forces.html   # all forces
 python3 police_query.py report --view compare --out compare.html
+python3 police_query.py report --csp "King's Lynn" --out kings_lynn.html          # a partnership
 ```
 
 ### Exporting
@@ -92,16 +129,18 @@ into `docs/` (as `index.html` inside the page shell, see below) after updating t
 
 1. **Automatic (GitHub Action):** `.github/workflows/update-data.yml` runs every Monday (and on
    demand from the Actions tab → *Update crime data* → *Run workflow*). When data.police.uk has
-   published a new month it runs the update below, rebuilds the two 12-month reports in
-   `docs/reports/`, and commits the result, so the GitHub Pages site picks it up. Weeks with nothing
-   new end without a commit. The Norfolk Q1 report is a fixed period and isn't rebuilt.
-   The bulk-archive refresh (step 3) is still manual.
+   published a new month it downloads that month's bulk archive and rebuilds the force and
+   partnership data (step 3). This also refreshes the outcomes of earlier months. It then rebuilds
+   the 12-month reports in `docs/reports/` and commits the result, so the GitHub Pages site picks it
+   up. If the archive can't be downloaded, it adds the month from the API instead (step 2, forces
+   only), and the partnership page marks that month as incomplete until the next archive. Weeks
+   with nothing new end without a commit. The Norfolk Q1 report is a fixed period and isn't rebuilt.
 2. **Monthly (API), by hand:** `python3 update_dataset.py --data web/data.json --keep 36` adds any newly
    published months for every force (about 4,900 neighbourhood requests per month) and keeps a
    36-month window.
 3. **Now and then (bulk archive):** download the latest archive from
    <https://data.police.uk/data/archive/> and run
-   `python3 build_from_archive.py archive.zip --out web/data.json`. This refreshes outcomes for
+   `python3 build_from_archive.py archive.zip --out web/data.json --csp-out web/csp_data.json`. This refreshes outcomes for
    older months, which keep changing as cases progress, and attributes every crime to the force
    that recorded it.
 

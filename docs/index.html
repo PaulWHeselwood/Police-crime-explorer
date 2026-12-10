@@ -391,7 +391,7 @@ async function init() {
     `${src.api_months && src.api_months.length ? `, with ${esc(src.api_months.map(mName).join(', '))} added from the API` : ''}. ` +
     `Data prepared ${esc(DS.generated)}. Outcomes are each crime's latest status when the data was published, so recent months show more open cases. ` +
     `Greater Manchester Police does not publish data to police.uk and is not included. ` +
-    (noOutcomeNames().length ? `${noOutcomeNames().join(', ')} publishes crimes but no outcomes, so it is left out of all-forces outcome figures. ` : '') +
+    noOutcomeSentence(noOutcomeNames(), 'all-forces outcome figures') +
     `Outcome groups are this tool's grouping of the published categories. Volumes are not adjusted for population, so compare forces on shares, outcome rates and trends rather than raw counts. ` +
     `Contains public sector information licensed under the Open Government Licence v3.0.`;
 }
@@ -400,6 +400,9 @@ async function init() {
 let INCOMPLETE = [];   // per force: Set of month strings
 let NO_OUTCOMES = [];  // per force: true when the force publishes no outcomes (e.g. PSNI)
 const noOutcomeNames = () => DS.forces.filter((f, i) => NO_OUTCOMES[i]).map(f => shortName(f.name));
+const andList = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join('');
+// "X publishes … so it is" / "X and Y publish … so they are"
+const noOutcomeSentence = (names, where) => names.length ? `${esc(andList(names))} ${names.length > 1 ? 'publish crimes but no outcomes, so they are' : 'publishes crimes but no outcomes, so it is'} left out of ${where}. ` : '';
 function detectIncomplete() {
   const tot = DS.forces.map(() => new Array(DS.months.length).fill(0));
   for (const [f, m, c, o, n] of DS.rows) tot[f][m] += n;
@@ -754,11 +757,11 @@ function renderNational() {
     m => incBy.has(m) ? `<br>Incomplete data: ${esc(incBy.get(m).join(', '))}` : '');
   const nd = DS.forces.filter((f, i) => !R.forces[i].total && !(state.cats.size === 0)).map(f => shortName(f.name));
   const affected = DS.forces.map((f, i) => [f, R.forces[i].incomplete, R.forces[i].total]).filter(x => x[1].length && x[2]);
-  const noo = noOutcomeNames();
+  const noo = DS.forces.filter((f, i) => NO_OUTCOMES[i] && R.forces[i].total).map(f => shortName(f.name));
   $('n-warn').hidden = !affected.length && !R.prevAvailable && !noo.length;
   $('n-warn').innerHTML = (nd.length ? `<b>No data in this range:</b> ${esc(nd.join(', '))}. ` : '') + (affected.length ? `<b>Incomplete data in this range:</b> ` + affected.map(([f, ms]) => `${esc(shortName(f.name))} (${esc(fmtMonths(ms))})`).join('; ') + '. Totals include whatever these forces published. ' : '') +
     (R.prevAvailable ? `Change figures compare only the ${A.likeForces} forces with complete data in both periods. ` : '') +
-    (noo.length ? `${esc(noo.join(', '))} publishes no outcome data, so it is left out of the outcome figures.` : '');
+    noOutcomeSentence(noo, 'the outcome figures');
   $('n-trendNote').textContent = `Selected crime types${state.asb ? ', including ASB' : ''}, ${withDataCount()} forces with data. Hover a month to see any forces with incomplete data.`;
   $('n-typeNote').textContent = changeNote();
   const typeRows = sortDesc(A.byCat);
@@ -819,7 +822,7 @@ function renderCompare() {
   $('c-note').textContent = `${valid.length} forces ranked. ${extra}`;
   const noData = DS.forces.filter((f, i) => !R.forces[i].total).map(f => shortName(f.name));
   const incF = DS.forces.map((f, i) => [f, R.forces[i]]).filter(([f, A]) => A.total && (A.incomplete.length || (metric === 'change' && A.incompletePrev.length)));
-  const noOutF = metric.startsWith('g:') ? noOutcomeNames() : [];
+  const noOutF = metric.startsWith('g:') ? DS.forces.filter((f, i) => NO_OUTCOMES[i] && R.forces[i].total).map(f => shortName(f.name)) : [];
   $('c-warn').hidden = !incF.length && !noData.length && !noOutF.length;
   $('c-warn').innerHTML = (noData.length ? `<b>No data in this range:</b> ${esc(noData.join(', '))}. ` : '') +
     (noOutF.length ? `<b>No outcome data published:</b> ${esc(noOutF.join(', '))} (left out of this ranking). ` : '') + (!incF.length ? '' : `<b>Incomplete data:</b> ` + incF.map(([f, A]) => `${esc(shortName(f.name))} (${esc(fmtMonths(A.incomplete.length ? A.incomplete : A.incompletePrev))}${A.incomplete.length ? '' : ', year earlier'})`).join('; ') +
